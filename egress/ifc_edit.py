@@ -6,6 +6,7 @@ from pathlib import Path
 
 import ifcopenshell
 import ifcopenshell.api.pset
+import ifcopenshell.util.element as uel
 
 
 def own_pset(model: ifcopenshell.file, el, name: str):
@@ -16,7 +17,7 @@ def own_pset(model: ifcopenshell.file, el, name: str):
     if rel is None:
         return ifcopenshell.api.pset.add_pset(model, product=el, name=name)
     pset = rel.RelatingPropertyDefinition
-    if len(rel.RelatedObjects) > 1:
+    if len(uel.get_elements_by_pset(pset)) > 1:
         return ifcopenshell.api.pset.unshare_pset(model, products=[el], pset=pset)[0]
     return pset
 

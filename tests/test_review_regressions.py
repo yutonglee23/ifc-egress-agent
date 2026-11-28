@@ -325,7 +325,8 @@ def test_only_floor_level_unfilled_through_openings_connect_rooms(office, tmp_pa
     assert all(d["name"] != "D01" for d in results["storeys"][0]["doors"])
 
 
-def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path):
+@pytest.mark.parametrize("separate_relationships", [False, True])
+def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path, separate_relationships):
     model = ifcopenshell.open(str(office))
     d1, d2 = [d for d in model.by_type("IfcDoor") if d.Name in ("D01", "D02")]
     shared = ue.get_pset(d1, "Pset_DoorCommon", should_inherit=False)
@@ -333,7 +334,12 @@ def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path)
     for rel in list(d2.IsDefinedBy):  # make D02 use D01's Pset_DoorCommon
         if rel.is_a("IfcRelDefinesByProperties") and rel.RelatingPropertyDefinition.Name == "Pset_DoorCommon":
             model.remove(rel)
-    ifcopenshell.api.pset.assign_pset(model, products=[d2], pset=pset)
+    if separate_relationships:
+        rel = ifcopenshell.api.root.create_entity(model, ifc_class="IfcRelDefinesByProperties")
+        rel.RelatedObjects = [d2]
+        rel.RelatingPropertyDefinition = pset
+    else:
+        ifcopenshell.api.pset.assign_pset(model, products=[d2], pset=pset)
     path = tmp_path / "shared.ifc"
     model.write(str(path))
 
