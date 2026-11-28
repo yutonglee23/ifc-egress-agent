@@ -335,7 +335,9 @@ def _no_exits(storey: Storey, out: list, reason: str | None = None) -> None:
     out.append(finding(RULE_ID, "data_issue", ifc_type="IfcBuildingStorey", global_id=storey.global_id, name=storey.name,
                        storey_id=storey.global_id,
                        message=f"On storey {storey.name or storey.global_id}, {what}, so travel distance cannot be measured.{more}",
-                       fix_hint="Mark the exit doors with Pset_DoorCommon.FireExit = true, or ask the agent to propose them from these hints for you to confirm.",
+                       fix_hint=("Mark the exit doors with Pset_DoorCommon.FireExit = true in the authoring tool. "
+                                 "An AI agent connected through the MCP server can propose exit markings for you to confirm "
+                                 "(see README)."),
                        related_elements=[{"global_id": c["global_id"], "name": c["name"], "note": "; ".join(c["reasons"])}
                                          for c in candidates]))
 
