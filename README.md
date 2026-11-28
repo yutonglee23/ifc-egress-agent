@@ -156,6 +156,8 @@ The six open IFC models keep the licences listed below. [Sample manifest and dow
 - TU Wien Research Data's custom and real-world escape-route test models (CC BY 4.0). [Custom model](https://doi.org/10.48436/a185k-86v39), [real-world model](https://doi.org/10.48436/wzp90-dmf60)
 - RWTH Aachen University, E3D, DigitalHub (MIT). [DigitalHub](https://github.com/RWTH-E3D/DigitalHub)
 
+See [Attribution](ATTRIBUTION.md) for the source credits and changes for each TU Wien-derived asset.
+
 ## Licence
 
-The code is released under the [MIT Licence](LICENSE). The open IFC models keep their own licences and are fetched from the sources listed in [Credits](#credits). The repository does not redistribute those IFC files. Figures in `docs/qa/img` derived from those models carry the attributions given with the figures where they are published.
+The code is released under the [MIT Licence](LICENSE). The open IFC models keep their own licences and are fetched from the sources listed in [Credits](#credits). The repository does not redistribute those IFC files. Licences for the TU Wien-derived results and figures are listed in [Attribution](ATTRIBUTION.md). The DigitalHub sweep figure carries its attribution in the [six-model sweep](docs/qa/model_sweep.md).
