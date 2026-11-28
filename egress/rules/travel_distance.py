@@ -206,7 +206,8 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
         dmax = float(d[r, c])
         max_travel[s.global_id] = round(dmax, 1)
         pts = [grid.xy(rr, cc) for rr, cc in field.path_to_source(r, c)]
-        geometry = ({"type": "path", "coords": [[round(x, 3), round(y, 3)] for x, y in LineString(pts).simplify(grid.cell).coords]}
+        # Remove collinear points only. A tolerance can shortcut a turn around a wall.
+        geometry = ({"type": "path", "coords": [list(xy) for xy in LineString(pts).simplify(0).coords]}
                     if len(pts) >= 2 else {"type": "point", "coords": grid.xy(r, c)})
 
         # Part of the space with no route at all is a failure in its own right, whatever the rest measures.

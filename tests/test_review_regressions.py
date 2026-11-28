@@ -149,6 +149,15 @@ def test_only_parts_intersecting_the_walking_band_block_routes():
     assert sev(res.findings, "B") == "pass"
 
 
+def test_reported_path_keeps_a_turn_around_a_partition():
+    partition = box(2.15, 0, 2.25, 2.25)
+    room = box_room("R", "Room", 0, 0, 6, 6)
+    st = Storey("S1", "L1", 0.0, spaces=[room], walls=[Wall("W", None, "S1", partition)],
+                doors=[door("E", (0, 3), "y", exit_=True)])
+    (result,) = travel_distance.check_storey(st, TD).findings
+    assert LineString(result["geometry"]["coords"]).disjoint(partition)
+
+
 def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path):
     model = ifcopenshell.open(str(office))
     d1, d2 = [d for d in model.by_type("IfcDoor") if d.Name in ("D01", "D02")]
