@@ -18,6 +18,7 @@
         "project_name": { "type": ["string", "null"] },
         "checked_at": { "type": "string", "format": "date-time" },
         "tool_version": { "type": "string" },
+        "warnings": { "type": "array", "items": { "type": "string" }, "description": "Warnings emitted while loading the IFC model" },
         "element_counts": {
           "type": "object",
           "description": "Number of elements of each IFC type found, e.g. {\"IfcDoor\": 12, \"IfcSpace\": 8}",

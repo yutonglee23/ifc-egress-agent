@@ -12,7 +12,7 @@ from math import ceil
 from typing import Any
 
 from egress.findings import finding
-from egress.ifc_loader import BuildingModel, Door, Storey
+from egress.ifc_loader import UNASSIGNED_STOREY_ID, BuildingModel, Door, Storey
 
 RULE_ID = "door_width"
 
@@ -45,6 +45,8 @@ def check(model: BuildingModel, p: dict[str, Any]) -> list[dict[str, Any]]:
     top = max(hi for _, hi, _ in p["exit_door_min_width_by_capacity"])
     out = []
     for storey in model.storeys:
+        if storey.global_id == UNASSIGNED_STOREY_ID:
+            continue
         capacity, area, missing = occupant_capacity(storey, float(p["occupancy_factor_m2_per_person"]))
         at_least = "at least " if missing else ""
         basis = (f"{at_least}{capacity} occupants on {storey.name or 'this storey'} "

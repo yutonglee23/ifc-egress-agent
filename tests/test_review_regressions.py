@@ -9,6 +9,7 @@ import ifcopenshell
 import ifcopenshell.api.aggregate
 import ifcopenshell.api.pset
 import ifcopenshell.api.root
+import ifcopenshell.api.spatial
 import ifcopenshell.util.element as ue
 import pytest
 from shapely.geometry import LineString, box
@@ -228,6 +229,27 @@ def test_storey_without_placement_uses_the_world_height_of_its_spaces(tmp_path):
     (storey,) = load_model(moved).storeys
     assert storey.elevation == pytest.approx(100)
     assert check_file(moved)["findings"] == check_file(source)["findings"]
+
+
+def test_unassigned_doors_and_spaces_are_data_issues(office, tmp_path):
+    model = ifcopenshell.open(office)
+    ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuildingStorey", name="Level 2")
+    (building,) = model.by_type("IfcBuilding")
+    d = next(d for d in model.by_type("IfcDoor") if d.Name == "Exit North")
+    s = next(s for s in model.by_type("IfcSpace") if s.Name == "101")
+    ifcopenshell.api.spatial.assign_container(model, products=[d], relating_structure=building)
+    ifcopenshell.api.aggregate.assign_object(model, products=[s], relating_object=building)
+    path = tmp_path / "unassigned.ifc"
+    model.write(path)
+
+    result = check_file(path)
+    assert "__unassigned__" not in {st["id"] for st in result["storeys"]}
+    issues = [f for f in result["findings"] if f["element"]["global_id"] in (d.GlobalId, s.GlobalId)]
+    assert len(issues) == 2
+    assert {f["element"]["global_id"] for f in issues} == {d.GlobalId, s.GlobalId}
+    assert all(f["severity"] == "data_issue" and f["element"]["storey_id"] is None for f in issues)
+    assert result["model"]["warnings"] == load_model(path).load_warnings
+    assert any("not in any storey" in warning for warning in result["model"]["warnings"])
 
 
 def test_fills_voids_identifies_the_host_when_a_door_body_is_offset(office, tmp_path):

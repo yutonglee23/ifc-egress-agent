@@ -15,8 +15,8 @@ from typing import Any
 import numpy as np
 
 from egress import __version__
-from egress.findings import SEVERITY_ORDER, worst
-from egress.ifc_loader import BuildingModel, largest_polygon, load_model
+from egress.findings import SEVERITY_ORDER, finding, worst
+from egress.ifc_loader import UNASSIGNED_STOREY_ID, BuildingModel, largest_polygon, load_model
 from egress.rules import door_width, travel_distance
 from egress.ruleset import load_ruleset, params
 
@@ -55,6 +55,17 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
     td_params = params(ruleset, "travel_distance")
     storeys_out = []
     for st in model.storeys:
+        if st.global_id == UNASSIGNED_STOREY_ID:
+            for rule, ifc_type, label, elements in (
+                (door_width.RULE_ID, "IfcDoor", "Door", st.doors),
+                (travel_distance.RULE_ID, "IfcSpace", "Space", st.spaces),
+            ):
+                findings.extend(finding(rule, "data_issue", ifc_type=ifc_type, global_id=el.global_id,
+                                        name=el.name, storey_id=None,
+                                        message=f"{label} {el.name or el.global_id} cannot be checked because it is not assigned to a storey.",
+                                        fix_hint="Assign it to the correct building storey in the IFC.")
+                                for el in elements)
+            continue
         res = travel_distance.check_storey(st, td_params)
         findings.extend(res.findings)
         by_element: dict[str, list[str]] = {}
@@ -106,7 +117,8 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
         "schema_version": "1.0",
         "model": {"file_name": model.file_name, "ifc_schema": model.ifc_schema, "project_name": model.project_name,
                   "checked_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-                  "tool_version": __version__, "element_counts": model.element_counts},
+                  "tool_version": __version__, "element_counts": model.element_counts,
+                  **({"warnings": model.load_warnings} if model.load_warnings else {})},
         "ruleset": ruleset,
         "summary": {"by_severity": {s: sum(f["severity"] == s for f in findings) for s in SEVERITIES},
                     "by_rule": {rid: {s: sum(f["severity"] == s and f["rule_id"] == rid for f in findings) for s in SEVERITIES}

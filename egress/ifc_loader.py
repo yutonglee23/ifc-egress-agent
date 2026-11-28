@@ -25,6 +25,7 @@ from shapely.geometry.base import BaseGeometry
 
 WALL_TYPES = ("IfcWall", "IfcCurtainWall")  # IfcWallStandardCase is a subtype of IfcWall in IFC2X3/IFC4
 COUNTED_TYPES = ("IfcBuildingStorey", "IfcSpace", "IfcDoor", "IfcWall", "IfcOpeningElement", "IfcStair")
+UNASSIGNED_STOREY_ID = "__unassigned__"
 PlanMesh = tuple[BaseGeometry | None, float, float]
 
 
@@ -323,7 +324,7 @@ def load_model(path: str | Path) -> BuildingModel:
             return next(iter(storeys.values()))
         # Never guess a storey: an upper-floor door placed on the ground floor could become its exit.
         unassigned.append(f"{el.is_a()} {el.Name or el.GlobalId}")
-        return storeys.setdefault("__unassigned__", Storey("__unassigned__", "Not assigned to a storey", None))
+        return storeys.setdefault(UNASSIGNED_STOREY_ID, Storey(UNASSIGNED_STOREY_ID, "Not assigned to a storey", None))
 
     for sp in spaces:
         st = storey_for(sp)
@@ -369,7 +370,7 @@ def load_model(path: str | Path) -> BuildingModel:
                              _fire_rating(d), _host_wall_external(hosts), footprint, tuple(w.GlobalId for w in hosts)))
 
     if unassigned:
-        warnings.append(f"{len(unassigned)} elements are not in any storey and were checked separately: "
+        warnings.append(f"{len(unassigned)} elements are not in any storey: "
                         + ", ".join(unassigned[:5]) + ("..." if len(unassigned) > 5 else ""))
     project = (model.by_type("IfcProject") or [None])[0]
     return BuildingModel(path.name, model.schema, getattr(project, "Name", None),
