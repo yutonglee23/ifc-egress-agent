@@ -19,6 +19,7 @@ from typing import Any
 
 import numpy as np
 import shapely
+from scipy.ndimage import binary_erosion
 from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
@@ -26,7 +27,7 @@ from egress.distance import DistanceField, geodesic_distance
 from egress.exits import candidates as exit_candidates
 from egress.exits import is_shaft, skip_reason
 from egress.findings import finding
-from egress.ifc_loader import Door, Storey, Wall, largest_polygon
+from egress.ifc_loader import Door, Storey, Wall, largest_polygon, polygon_parts
 
 RULE_ID = "travel_distance"
 
@@ -211,6 +212,7 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
 
     max_travel: dict[str, float | None] = {}
     cell_area = grid.cell ** 2
+    interior = binary_erosion(walk)
     for s in measurable:
         label, full = _label(s)
         common = dict(ifc_type="IfcSpace", global_id=s.global_id, name=full, storey_id=sid)
@@ -222,8 +224,8 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
             out.append(finding(RULE_ID, "data_issue", **common, geometry=outline,
                                message=f"Space {label} is too small or too thin for the {grid.cell:.2f} m grid, so it was not checked."))
             continue
-        reach = m & ~np.isnan(field.dist)
-        lost_m2 = float((m & np.isnan(field.dist)).sum() * cell_area)
+        reach = m & reachable
+        lost = m & ~reachable
         comps = {int(c) for c in np.unique(field.component[reach])} if reach.any() else set()
         n_exits = max((len(exits_in[c]) for c in comps), default=0)
         limit, why = _limit(max(n_exits, 1), p)
@@ -243,8 +245,19 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
         geometry = ({"type": "path", "coords": [list(xy) for xy in LineString(pts).simplify(0).coords]}
                     if len(pts) >= 2 else {"type": "point", "coords": grid.xy(r, c)})
 
-        # Part of the space with no route at all is a failure in its own right, whatever the rest measures.
-        if lost_m2 > max(0.5, 0.02 * float(m.sum() * cell_area)):
+        # Only wall-edge cells get a rasterisation tolerance. An entire polygon part
+        # with walkable cells and no route fails even if every cell touches an edge.
+        lost_m2 = float(lost.sum() * cell_area)
+        sliver_limit = max(0.5, 0.02 * float(m.sum() * cell_area))
+        isolated_part = None
+        if lost_m2:
+            for part in polygon_parts(s.footprint):
+                part_mask = grid.mask(part)
+                if (part_mask & lost).any() and not (part_mask & reach).any():
+                    isolated_part = part
+                    outline = {"type": "polygon", "coords": _ring(part)}
+                    break
+        if isolated_part is not None or lost_m2 > sliver_limit or (lost & interior).any():
             out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(limit, "m", "<="), geometry=outline,
                                message=(f"About {lost_m2:.1f} m² of {label} has no walking route to any exit "
                                         f"(the reachable part is at most {dmax:.1f} m away). Either part of the space is cut off, or a door is missing from the model."),

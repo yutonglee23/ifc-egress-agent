@@ -119,12 +119,17 @@ def _footprint(verts: np.ndarray, faces: np.ndarray) -> BaseGeometry | None:
     return None if geom.is_empty else geom
 
 
-def _polygonal(geom: BaseGeometry | None, min_part_m2: float = 0.05) -> BaseGeometry | None:
-    """Keep every polygon part (a space can be in several pieces), dropping slivers."""
-    if geom is None:
-        return None
-    parts = [geom] if geom.geom_type == "Polygon" else [g for g in getattr(geom, "geoms", []) if g.geom_type == "Polygon"]
-    parts = [p for p in parts if p.area >= min_part_m2]
+def polygon_parts(geom: BaseGeometry | None) -> list[Polygon]:
+    if geom is None or geom.is_empty:
+        return []
+    if isinstance(geom, Polygon):
+        return [geom]
+    return [part for child in getattr(geom, "geoms", ()) for part in polygon_parts(child)]
+
+
+def _polygonal(geom: BaseGeometry | None) -> BaseGeometry | None:
+    """Keep every polygon part of a space, including parts smaller than a grid cell."""
+    parts = polygon_parts(geom)
     if not parts:
         return None
     return parts[0] if len(parts) == 1 else MultiPolygon(parts)
@@ -132,12 +137,7 @@ def _polygonal(geom: BaseGeometry | None, min_part_m2: float = 0.05) -> BaseGeom
 
 def largest_polygon(geom: BaseGeometry | None) -> Polygon | None:
     """The biggest part, for drawing a label or a single outline."""
-    if geom is None:
-        return None
-    if geom.geom_type == "Polygon":
-        return geom
-    parts = [g for g in getattr(geom, "geoms", []) if g.geom_type == "Polygon"]
-    return max(parts, key=lambda g: g.area) if parts else None
+    return max(polygon_parts(geom), key=lambda g: g.area, default=None)
 
 
 _SI_PREFIX = {None: 1.0, "MILLI": 1e-3, "CENTI": 1e-2, "DECI": 1e-1, "KILO": 1e3}

@@ -14,7 +14,7 @@ import pytest
 from shapely.geometry import LineString, box
 
 from egress import mcp_server as m
-from egress.ifc_loader import BuildingModel, Door, Space, Storey, Wall, load_model
+from egress.ifc_loader import BuildingModel, Door, Space, Storey, Wall, _polygonal, load_model
 from egress.report import build_results, check_file
 from egress.rules import door_width, travel_distance
 from egress.ruleset import load_ruleset
@@ -53,6 +53,29 @@ def test_partly_reachable_space_fails():
     res = travel_distance.check_storey(st, TD)
     f = next(f for f in res.findings if f["element"]["global_id"] == "R")
     assert f["severity"] == "fail" and "no walking route" in f["message"]
+
+
+def test_isolated_fragment_fails_even_if_every_cell_touches_a_blocked_cell():
+    room = box_room("R", "Room", 0, 0, 5, 5)
+    room.footprint = room.footprint.union(box(10, 1, 10.5, 1.5))
+    st = Storey("S1", "L1", 0, spaces=[room], doors=[door("E", (0, 2.5), "y", exit_=True)])
+    (result,) = travel_distance.check_storey(st, TD).findings
+    assert result["severity"] == "fail"
+    assert min(x for x, _ in result["geometry"]["coords"]) == 10
+
+
+def test_space_polygon_keeps_fragments_smaller_than_005_m2():
+    footprint = box(0, 0, 5, 5).union(box(10, 1, 10.2, 1.2))
+    assert _polygonal(footprint).equals(footprint)
+
+
+@pytest.mark.parametrize("tail_end, expected", [(7, "pass"), (12, "fail")])
+def test_wall_edge_tolerance_is_capped_for_a_partly_reachable_polygon(tail_end, expected):
+    room = box_room("R", "Room", 0, 0, 5, 5)
+    room.footprint = room.footprint.union(box(5, 2.5, tail_end, 2.75))
+    walls = [wall(0, (0, 0), (0, 5)), wall(1, (6, 2), (6, 3))]
+    st = Storey("S1", "L1", 0, spaces=[room], doors=[door("E", (0, 2.5), "y", exit_=True)], walls=walls)
+    assert sev(travel_distance.check_storey(st, TD).findings, "R") == expected
 
 
 def test_exit_outside_the_walkable_area_does_not_relax_the_limit():
