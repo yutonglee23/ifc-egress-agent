@@ -58,7 +58,8 @@ def test_partly_reachable_space_fails():
 def test_isolated_fragment_fails_even_if_every_cell_touches_a_blocked_cell():
     room = box_room("R", "Room", 0, 0, 5, 5)
     room.footprint = room.footprint.union(box(10, 1, 10.5, 1.5))
-    st = Storey("S1", "L1", 0, spaces=[room], doors=[door("E", (0, 2.5), "y", exit_=True)])
+    st = Storey("S1", "L1", 0, spaces=[room], doors=[door("E", (0, 2.5), "y", exit_=True)],
+                walls=[wall(0, (0, 0), (0, 5))])
     (result,) = travel_distance.check_storey(st, TD).findings
     assert result["severity"] == "fail"
     assert min(x for x, _ in result["geometry"]["coords"]) == 10
@@ -102,6 +103,25 @@ def test_exit_outside_the_walkable_area_does_not_relax_the_limit():
     f = next(f for f in res.findings if f["element"]["global_id"] == "R")
     assert f["required"]["value"] == 18 and f["severity"] == "fail"  # ~22 m, single real exit
     assert sev(res.findings, "STRAY") == "data_issue"
+
+
+def test_exit_body_outside_a_wall_cannot_punch_an_opening():
+    room = box_room("R", "Long room", 0.1, 0.1, 22.9, 5.9)
+    walls = [wall(0, (0, 0), (0, 6)), wall(1, (23, 0), (23, 6))]
+    exits = [door("E", (0, 3), "y", exit_=True), door("STRAY", (23.375, 3), "y", exit_=True)]
+    res = travel_distance.check_storey(Storey("S1", "L1", 0, spaces=[room], doors=exits, walls=walls), TD)
+    assert sev(res.findings, "STRAY") == "data_issue"
+    assert sev(res.findings, "R") == "fail"
+
+
+def test_door_opens_its_host_wall_only():
+    a = box_room("A", "Room A", 0, 0, 5.25, 5)
+    b = box_room("B", "Room B", 5.25, 0, 10, 5)
+    walls = [wall(0, (0, 0), (0, 5)), wall(1, (5, 0), (5, 5)),
+             wall(2, (5.375, 0), (5.375, 5))]
+    doors = [door("E", (0, 2.5), "y", exit_=True), door("D", (5, 2.5), "y")]
+    res = travel_distance.check_storey(Storey("S1", "L1", 0, spaces=[a, b], doors=doors, walls=walls), TD)
+    assert sev(res.findings, "B") == "fail"
 
 
 def test_exit_opening_inside_the_grid_needs_a_walkable_interior():
@@ -169,6 +189,26 @@ def test_results_do_not_change_when_the_building_is_moved_up(office, tmp_path):
     assert dist(check_file(moved)) == dist(check_file(office))
 
 
+def test_fills_voids_identifies_the_host_when_a_door_body_is_offset(office, tmp_path):
+    model = ifcopenshell.open(str(office))
+    exit_door = next(d for d in model.by_type("IfcDoor") if d.Name == "Exit North")
+    (filling,) = exit_door.FillsVoids
+    (void,) = filling.RelatingOpeningElement.VoidsElements
+    location = exit_door.ObjectPlacement.RelativePlacement.Location
+    x, y, z = location.Coordinates
+    location.Coordinates = (x, y + 0.3, z)
+    path = tmp_path / "offset.ifc"
+    model.write(path)
+
+    (storey,) = load_model(path).storeys
+    d = next(d for d in storey.doors if d.global_id == exit_door.GlobalId)
+    host = next(w for w in storey.walls if w.global_id == void.RelatingBuildingElement.GlobalId)
+    assert d.footprint.disjoint(host.footprint)
+    assert host.global_id in d.host_wall_ids
+    assert not any(f["element"]["global_id"] == d.global_id
+                   for f in travel_distance.check_storey(storey, TD).findings)
+
+
 def test_wall_geometry_can_live_in_its_aggregated_parts(office, tmp_path):
     model = ifcopenshell.open(str(office))
     parent = next(w for w in model.by_type("IfcWall") if w.Name == "W-C1")
@@ -193,7 +233,8 @@ def test_only_parts_intersecting_the_walking_band_block_routes():
     low = box(4.9, 0, 5.1, 2)
     high = box(4.9, 2, 5.1, 5)
     assembled = Wall("W", None, "S1", low.union(high), 0, 3, [(low, 0, 3), (high, 2, 3)])
-    st = Storey("S1", "L1", 0.0, spaces=[a, b], walls=[assembled], doors=[door("E", (0, 3), "y", exit_=True)])
+    st = Storey("S1", "L1", 0.0, spaces=[a, b], walls=[assembled, wall(0, (0, 0), (0, 5))],
+                doors=[door("E", (0, 3), "y", exit_=True)])
     res = travel_distance.check_storey(st, TD)
     assert sev(res.findings, "B") == "pass"
 
@@ -201,7 +242,7 @@ def test_only_parts_intersecting_the_walking_band_block_routes():
 def test_reported_path_keeps_a_turn_around_a_partition():
     partition = box(2.15, 0, 2.25, 2.25)
     room = box_room("R", "Room", 0, 0, 6, 6)
-    st = Storey("S1", "L1", 0.0, spaces=[room], walls=[Wall("W", None, "S1", partition)],
+    st = Storey("S1", "L1", 0.0, spaces=[room], walls=[Wall("W", None, "S1", partition), wall(0, (0, 0), (0, 6))],
                 doors=[door("E", (0, 3), "y", exit_=True)])
     (result,) = travel_distance.check_storey(st, TD).findings
     assert LineString(result["geometry"]["coords"]).disjoint(partition)
@@ -210,7 +251,7 @@ def test_reported_path_keeps_a_turn_around_a_partition():
 def test_grid_route_does_not_clip_a_door_jamb():
     partition = box(2.025, 0, 2.175, 6)
     room = box_room("R", "Room", 0, 0, 6, 6)
-    st = Storey("S1", "L1", 0.0, spaces=[room], walls=[Wall("W", None, "S1", partition)],
+    st = Storey("S1", "L1", 0.0, spaces=[room], walls=[Wall("W", None, "S1", partition), wall(0, (0, 0), (0, 6))],
                 doors=[door("E", (0, 2.5), "y", exit_=True), door("D", (2.1, 1), "y", width=800)])
     (result,) = travel_distance.check_storey(st, TD).findings
     solid = partition.difference(box(2, 0.6, 2.2, 1.4))

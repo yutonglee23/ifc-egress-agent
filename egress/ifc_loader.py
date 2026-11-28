@@ -43,6 +43,8 @@ class Door:
     exit_reason: str | None
     fire_rating: str | None = None  # Pset_DoorCommon.FireRating, if filled in
     host_wall_external: bool | None = None  # Pset_WallCommon.IsExternal of the wall the door sits in
+    footprint: BaseGeometry | None = None  # the unbuffered body in plan
+    host_wall_ids: tuple[str, ...] = ()  # walls reached through FillsVoids
 
 
 @dataclass
@@ -207,12 +209,22 @@ def _fire_rating(door) -> str | None:
     return value if value and value.lower() not in ("fire rating", "none", "-", "0") else None
 
 
-def _host_wall_external(door) -> bool | None:
+def _door_hosts(door):
     for fill in getattr(door, "FillsVoids", None) or []:
         for void in fill.RelatingOpeningElement.VoidsElements or []:
-            value = (uel.get_pset(void.RelatingBuildingElement, "Pset_WallCommon") or {}).get("IsExternal")
-            if value is not None:
-                return bool(value)
+            host = void.RelatingBuildingElement
+            while host is not None:
+                if any(host.is_a(t) for t in WALL_TYPES):
+                    yield host
+                    break
+                host = uel.get_aggregate(host)
+
+
+def _host_wall_external(hosts) -> bool | None:
+    for host in hosts:
+        value = (uel.get_pset(host, "Pset_WallCommon") or {}).get("IsExternal")
+        if value is not None:
+            return bool(value)
     return None
 
 
@@ -340,15 +352,17 @@ def load_model(path: str | Path) -> BuildingModel:
         st.walls.append(Wall(w.GlobalId, w.Name, st.global_id, fp, z0, z1, parts, voids))
     for d in doors:
         st = storey_for(d)
-        centre, line, depth, geom_w = _door_span(plan(d))
+        footprint = plan(d)
+        centre, line, depth, geom_w = _door_span(footprint)
         if centre is None and d.ObjectPlacement is not None:  # no body: fall back to the placement point
             m = ifcopenshell.util.placement.get_local_placement(d.ObjectPlacement)
             centre = (float(m[0][3]) * scale, float(m[1][3]) * scale)
         width, source = _door_width_mm(d, scale)
         reason = _exit_reason(d)
+        hosts = list(_door_hosts(d))
         st.doors.append(Door(d.GlobalId, d.Name, st.global_id, centre, line, depth, width, source,
                              geom_w * 1000 if geom_w else None, reason is not None, reason,
-                             _fire_rating(d), _host_wall_external(d)))
+                             _fire_rating(d), _host_wall_external(hosts), footprint, tuple(w.GlobalId for w in hosts)))
 
     if unassigned:
         warnings.append(f"{len(unassigned)} elements are not in any storey and were checked separately: "
