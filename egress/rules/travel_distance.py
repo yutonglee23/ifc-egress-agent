@@ -226,24 +226,13 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
             continue
         reach = m & reachable
         lost = m & ~reachable
-        comps = {int(c) for c in np.unique(field.component[reach])} if reach.any() else set()
-        n_exits = max((len(exits_in[c]) for c in comps), default=0)
-        limit, why = _limit(max(n_exits, 1), p)
+        deadend_limit, _ = _limit(0, p)
         if not reach.any():
             max_travel[s.global_id] = None
-            out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(limit, "m", "<="), geometry=outline,
+            out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(deadend_limit, "m", "<="), geometry=outline,
                                message=f"No walking route from {label} to any exit was found. This is either a real dead end or a door missing from the model.",
                                fix_hint="Check that the space has a door and that the door sits in the wall between the two spaces."))
             continue
-
-        d = np.where(reach, field.dist, np.nan)
-        r, c = np.unravel_index(np.nanargmax(d), d.shape)
-        dmax = float(d[r, c])
-        max_travel[s.global_id] = round(dmax, 1)
-        pts = [grid.xy(rr, cc) for rr, cc in field.path_to_source(r, c)]
-        # Remove collinear points only. A tolerance can shortcut a turn around a wall.
-        geometry = ({"type": "path", "coords": [list(xy) for xy in LineString(pts).simplify(0).coords]}
-                    if len(pts) >= 2 else {"type": "point", "coords": grid.xy(r, c)})
 
         # Only wall-edge cells get a rasterisation tolerance. An entire polygon part
         # with walkable cells and no route fails even if every cell touches an edge.
@@ -258,11 +247,31 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
                     outline = {"type": "polygon", "coords": _ring(part)}
                     break
         if isolated_part is not None or lost_m2 > sliver_limit or (lost & interior).any():
-            out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(limit, "m", "<="), geometry=outline,
+            max_travel[s.global_id] = None
+            reachable_max = float(field.dist[reach].max())
+            out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(deadend_limit, "m", "<="), geometry=outline,
                                message=(f"About {lost_m2:.1f} m² of {label} has no walking route to any exit "
-                                        f"(the reachable part is at most {dmax:.1f} m away). Either part of the space is cut off, or a door is missing from the model."),
+                                        f"(the reachable part is at most {reachable_max:.1f} m away). Either part of the space is cut off, or a door is missing from the model."),
                                fix_hint="Check the walls and doors inside this space."))
             continue
+
+        rows, cols = np.nonzero(reach)
+        labels = field.component[reach]
+        distances = field.dist[reach]
+        areas = []
+        for component in np.unique(labels):
+            limit, why = _limit(len(exits_in[component]), p)
+            cells = np.flatnonzero(labels == component)
+            farthest = cells[np.argmax(distances[cells])]
+            areas.append((float(distances[farthest]), limit, why, farthest))
+        # A shorter route can be worse when its area has fewer exits and a tighter limit.
+        dmax, limit, why, farthest = max(areas, key=lambda area: (area[0] / area[1], area[0]))
+        r, c = rows[farthest], cols[farthest]
+        max_travel[s.global_id] = round(dmax, 1)
+        pts = [grid.xy(rr, cc) for rr, cc in field.path_to_source(r, c)]
+        # Remove collinear points only. A tolerance can shortcut a turn around a wall.
+        geometry = ({"type": "path", "coords": [list(xy) for xy in LineString(pts).simplify(0).coords]}
+                    if len(pts) >= 2 else {"type": "point", "coords": grid.xy(r, c)})
         if dmax > limit:
             sev, verdict = "fail", "over"
             fix = "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit."

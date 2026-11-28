@@ -78,6 +78,21 @@ def test_wall_edge_tolerance_is_capped_for_a_partly_reachable_polygon(tail_end, 
     assert sev(travel_distance.check_storey(st, TD).findings, "R") == expected
 
 
+def test_multipart_space_reports_the_worst_area_against_its_own_limit():
+    room = box_room("R", "Split room", 0, 0, 23, 6)
+    room.footprint = room.footprint.union(box(30, 0, 62, 6))
+    walls = [wall(0, (0, 0), (0, 6)), wall(1, (30, 0), (30, 6))]
+    exits = [door("E1", (0, 3), "y", exit_=True), door("E2", (30, 2), "y", exit_=True),
+             door("E3", (30, 4), "y", exit_=True)]
+    st = Storey("S1", "L1", 0, spaces=[room], doors=exits, walls=walls)
+    res = travel_distance.check_storey(st, TD)
+    (result,) = res.findings
+    assert result["severity"] == "fail"
+    assert result["required"]["value"] == 18
+    assert 22 < res.max_travel["R"] < 24
+    assert all(x < 24 for x, _ in result["geometry"]["coords"])
+
+
 def test_exit_outside_the_walkable_area_does_not_relax_the_limit():
     room = box_room("R", "Long room", 0.1, 0.1, 21.9, 5.9)
     walls = [wall(0, (0, 0), (22, 0)), wall(1, (0, 6), (22, 6)), wall(2, (0, 0), (0, 6)), wall(3, (22, 0), (22, 6))]
