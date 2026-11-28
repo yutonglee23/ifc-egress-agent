@@ -5,7 +5,7 @@ import lib from "./lib.js";
 
 const {
   boundsOf, distanceAt, distanceColor, fieldScale, fitBounds, formatMeasure,
-  geometryPoints, indexResults, locateFinding, modelToScreen, polygonAnchor,
+  geometryPoints, indexResults, locateFinding, modelToScreen, panToBounds, polygonAnchor,
   rasterRowToCanvas, screenToModel, travelLimit, zoomAt,
 } = lib;
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -111,4 +111,19 @@ test("distance colours clamp to the ramp and labels can sit inside concave rooms
   assert.deepEqual(boundsOf(room), [0, 0, 6, 6]);
   const [x, y] = polygonAnchor(room);
   assert.ok(x > 0 && y > 0 && x < 6 && y < 6 && (x < 2 || y < 2));
+});
+
+test("selecting an element changes only the pan needed to reveal its bounds", () => {
+  const fitted = fitBounds([0, 0, 20, 10], 200, 120);
+  const exit = { position: [0, 2], line: [[0, 1], [0, 3]] };
+  assert.equal(panToBounds(fitted, boundsOf([exit.position, ...exit.line]), 200, 120), fitted);
+
+  const zoomed = { scale: 10, x: 10, y: 90 };
+  assert.deepEqual(panToBounds(zoomed, [-3, 3, 0, 5], 200, 120), { ...zoomed, x: 30 });
+  assert.deepEqual(panToBounds(zoomed, [3, -8, 5, -6], 200, 120), { ...zoomed, y: 40 });
+  assert.deepEqual(panToBounds(zoomed, [3, 8, 5, 12], 200, 120), { ...zoomed, y: 120 });
+  assert.equal(panToBounds(zoomed, [-5, -5, 25, 15], 200, 120), zoomed);
+  const offscreen = panToBounds(zoomed, [25, 3, 28, 5], 200, 120);
+  assert.deepEqual(offscreen, { ...zoomed, x: -80 });
+  assert.equal(panToBounds(offscreen, [25, 3, 28, 5], 200, 120), offscreen);
 });

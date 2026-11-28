@@ -3,7 +3,7 @@ const PlanView = (() => {
 
   const {
     severity, metres, number, boundsOf, centeredCamera, fitBounds, modelToScreen,
-    screenToModel, zoomAt, geometryPoints, distanceAt, rasterRowToCanvas, fieldScale,
+    screenToModel, zoomAt, panToBounds, geometryPoints, distanceAt, rasterRowToCanvas, fieldScale,
     distanceColor, polygonAnchor,
   } = globalThis.Egress;
   const svgNS = "http://www.w3.org/2000/svg";
@@ -229,14 +229,10 @@ const PlanView = (() => {
       this.updateSelection();
       if (!focus) return;
 
-      const points = [...geometryPoints(finding?.geometry), ...this.elementPoints()];
-      const bounds = boundsOf(points);
+      const points = this.elementPoints();
+      const bounds = boundsOf(points.length ? points : geometryPoints(finding?.geometry));
       if (!bounds || !this.camera) return;
-      const [minX, minY, maxX, maxY] = bounds;
-      const fitted = fitBounds(bounds, this.width, this.height, 40);
-      this.camera = centeredCamera([(minX + maxX) / 2, (minY + maxY) / 2],
-        this.width, this.height, Math.min(this.camera.scale, fitted.scale));
-      this.queueDraw();
+      this.camera = panToBounds(this.camera, bounds, this.width, this.height);
     }
 
     elementPoints() {
@@ -253,6 +249,9 @@ const PlanView = (() => {
     updateSelection() {
       this.selection.replaceChildren();
       this.selectionDots = [];
+      for (const route of this.routes.children) {
+        route.classList.toggle("dimmed", Boolean(this.finding && route.dataset.finding !== this.finding.id));
+      }
       if (!this.finding) return this.queueDraw();
 
       const { geometry, severity: status } = this.finding;

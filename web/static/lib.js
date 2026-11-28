@@ -100,6 +100,16 @@
     return { scale, x: sx - mx * scale, y: sy + my * scale };
   }
 
+  function panToBounds(camera, [minX, minY, maxX, maxY], width, height) {
+    const [left, top] = modelToScreen(camera, [minX, maxY]);
+    const [right, bottom] = modelToScreen(camera, [maxX, minY]);
+    // If the target is larger than the viewport, leave it alone while it spans that axis.
+    const shift = (a, b) => Math.max(Math.min(a, b), Math.min(0, Math.max(a, b)));
+    const dx = shift(-left, width - right);
+    const dy = shift(-top, height - bottom);
+    return dx || dy ? { scale: camera.scale, x: camera.x + dx, y: camera.y + dy } : camera;
+  }
+
   function geometryPoints(geometry) {
     if (!geometry) return [];
     const points = geometry.type === "point" ? [geometry.coords] : geometry.coords;
@@ -170,7 +180,7 @@
 
   const api = {
     severity, number, metres, formatMeasure, indexResults, locateFinding, travelLimit,
-    boundsOf, centeredCamera, fitBounds, modelToScreen, screenToModel, zoomAt,
+    boundsOf, centeredCamera, fitBounds, modelToScreen, screenToModel, zoomAt, panToBounds,
     geometryPoints, distanceAt, rasterRowToCanvas, fieldScale, distanceColor, polygonAnchor,
   };
   if (typeof module === "object") module.exports = api;

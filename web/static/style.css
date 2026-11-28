@@ -249,6 +249,7 @@ select {
 .route-line { fill: none; stroke: var(--plan-status); stroke-width: 1.7; stroke-dasharray: 4 4; opacity: 0.79; }
 .route-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
 .route:hover .route-line, .route:focus-visible .route-line { opacity: 1; stroke-width: 3; }
+.route.dimmed .route-line { opacity: 0.2; }
 .selected-outline, .selected-outline-halo, .selected-route, .selected-route-halo { fill: none; }
 .selected-outline-halo { stroke: white; stroke-width: 4.5; stroke-dasharray: 6 4; }
 .selected-outline { stroke: #125872; stroke-width: 2.5; stroke-dasharray: 6 4; }
