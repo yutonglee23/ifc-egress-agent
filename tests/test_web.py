@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from web.app import app
@@ -35,6 +36,29 @@ def test_upload_ifc():
 def test_bad_uploads_get_readable_errors(name, body, needle):
     r = client.post("/api/check", files={"file": (name, body, "application/octet-stream")})
     assert r.status_code == 400 and needle in r.json()["error"]
+
+
+def test_oversized_request_is_rejected_before_form_parsing(monkeypatch):
+    def unexpected_form(*args, **kwargs):
+        pytest.fail("The oversized request reached the multipart parser")
+
+    monkeypatch.setattr(Request, "form", unexpected_form)
+    r = client.post("/api/check", content=b"", headers={
+        "Content-Length": str(50 * 1024 * 1024 + 1),
+        "Content-Type": "multipart/form-data; boundary=test",
+    })
+    assert r.status_code == 413
+    assert "50 MB" in r.json()["error"]
+
+
+def test_upload_file_write_errors_are_readable(monkeypatch):
+    def fail_write(path, data):
+        raise OSError("cannot create temporary file")
+
+    monkeypatch.setattr(Path, "write_bytes", fail_write)
+    r = client.post("/api/check", files={"file": ("test.ifc", b"body")})
+    assert r.status_code == 400
+    assert "cannot create temporary file" in r.json()["error"]
 
 
 def test_unknown_sample_is_404():
