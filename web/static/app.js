@@ -1,13 +1,16 @@
 (() => {
   "use strict";
 
-  const { severity, number, formatMeasure, indexResults, locateFinding, travelLimit } = globalThis.Egress;
+  const {
+    severity, number, formatMeasure, indexResults, locateFinding, hasPlanGeometry, travelLimits, connectedExitCount,
+  } = globalThis.Egress;
   const get = (id) => document.getElementById(id);
   const ui = {
     inputs: get("inputs"),
     drop: get("drop-zone"),
     chooseFile: get("choose-file"),
     ifcFile: get("ifc-file"),
+    uploadName: get("upload-name"),
     sampleForm: get("sample-form"),
     sample: get("sample"),
     sampleDescription: get("sample-description"),
@@ -19,6 +22,7 @@
     progress: get("progress"),
     progressText: get("progress-text"),
     error: get("error"),
+    errorMessage: get("error-message"),
     summary: get("summary"),
     workspace: get("workspace"),
     tabs: get("storey-tabs"),
@@ -63,8 +67,8 @@
   }
 
   function setError(message = "") {
-    ui.error.textContent = message;
     ui.error.hidden = !message;
+    ui.errorMessage.textContent = message;
   }
 
   function setBusy(message = "") {
@@ -88,12 +92,18 @@
     return payload;
   }
 
-  async function check(url, message, body) {
+  async function check(url, message, { body, uploadName } = {}) {
     if (state.busy) return;
     setError();
     setBusy(message);
     try {
       showResults(await requestJson(url, { method: "POST", body }));
+      if (uploadName) {
+        ui.sample.value = "";
+        sampleDescription();
+      }
+      ui.uploadName.textContent = uploadName ?? "";
+      ui.uploadName.hidden = !uploadName;
     } catch (error) {
       setError(error instanceof TypeError ? "Could not reach the checker. Check that the back end is running." : error.message);
     } finally {
@@ -109,7 +119,7 @@
     }
     const form = new FormData();
     form.append("file", file);
-    check("./api/check", `Checking ${file.name}…`, form);
+    check("./api/check", `Checking ${file.name}…`, { body: form, uploadName: file.name });
   }
 
   function checkSample() {
@@ -150,8 +160,9 @@
       await loadDemo();
       return;
     }
-    ui.sample.replaceChildren(...state.samples.map(({ name, id }) => new Option(name, id)));
-    if (!state.samples.length) ui.sample.add(new Option("No samples available", ""));
+    ui.sample.replaceChildren(new Option(state.samples.length ? "Choose a sample" : "No samples available", ""),
+      ...state.samples.map(({ name, id }) => new Option(name, id)));
+    ui.sample.value = state.samples[0]?.id ?? "";
     sampleDescription();
     setBusy();
     checkSample();
@@ -219,12 +230,12 @@
     }
     if (!ui.tabs.hidden && activeTab) ui.floorPlan.setAttribute("aria-labelledby", activeTab.id);
     else ui.floorPlan.removeAttribute("aria-labelledby");
-    const exits = storey?.doors.filter((door) => door.is_exit).length;
+    const findings = state.index.byStorey.get(storey?.id) ?? [];
+    const exits = storey && connectedExitCount(storey, findings);
     get("storey-meta").textContent = storey
       ? `${storeyName(storey)} · ${exits} ${exits === 1 ? "exit" : "exits"}`
       : "No storeys reported";
-    const findings = state.index.byStorey.get(storey?.id) ?? [];
-    plan.setStorey(storey, findings, state.index.byElement, travelLimit(findings));
+    plan.setStorey(storey, findings, state.index.byElement, travelLimits(findings));
   }
 
   function openTab(tab) {
@@ -301,7 +312,11 @@
     state.selected = finding;
     plan.select(storey ? finding : null, match, true);
     renderFindings(true);
-    renderDetail();
+    const measures = renderDetail();
+    const panel = ui.detail.parentElement;
+    if (panel.getBoundingClientRect().top < 0 || measures.getBoundingClientRect().bottom > window.innerHeight) {
+      panel.scrollIntoView({ block: "start" });
+    }
   }
 
   function section(title, content) {
@@ -342,6 +357,32 @@
     }
   }
 
+  function relatedDoors(relatedElements) {
+    const list = element("ul", "related-elements");
+    let activeButton;
+    for (const { global_id, name, note } of relatedElements) {
+      const match = state.index.elements.get(global_id);
+      const button = element("button", "button", name || match?.element.name || global_id);
+      button.type = "button";
+      button.disabled = !match?.element.position;
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => {
+        if (match.storey !== state.storey) showStorey(match.storey);
+        plan.selectRelatedDoor(match.element);
+        activeButton?.setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-pressed", "true");
+        activeButton = button;
+        const { top, bottom } = plan.view.getBoundingClientRect();
+        if (bottom <= 0 || top >= window.innerHeight) plan.view.scrollIntoView({ block: "nearest" });
+      });
+      const item = element("li");
+      item.append(button);
+      if (note) item.append(element("p", "muted", note));
+      list.append(item);
+    }
+    return section("Likely exits", list);
+  }
+
   function renderDetail() {
     ui.detail.replaceChildren();
     const finding = state.selected;
@@ -355,7 +396,7 @@
     heading.append(element("h3", "", findingName(finding)), badge(finding.severity));
     const subtitle = [ruleTitle(finding.rule_id), storey && storeyName(storey), finding.id].filter(Boolean).join(" · ");
     ui.detail.append(heading, element("p", "muted", subtitle), element("p", "finding-message", finding.message));
-    if (!storey || (!match && !finding.geometry)) {
+    if (!hasPlanGeometry(finding, { storey, element: match })) {
       ui.detail.append(element("p", "muted", "No plan geometry is available for this finding."));
     }
     const measures = element("dl", "detail-measures");
@@ -365,6 +406,7 @@
       measures.append(part);
     }
     ui.detail.append(measures);
+    if (finding.related_elements?.length) ui.detail.append(relatedDoors(finding.related_elements));
     if (finding.fix_hint) ui.detail.append(section("Suggested fix", element("p", "", finding.fix_hint)));
     if (rule?.citation) ui.detail.append(section("Code citation", citationBlock(rule.citation)));
     if (rule?.assumptions?.length) {
@@ -382,9 +424,11 @@
     button.addEventListener("click", () => copyId(id, status, code));
     tools.append(code, button, status);
     ui.detail.append(tools);
+    return measures;
   }
 
   ui.chooseFile.addEventListener("click", () => ui.ifcFile.click());
+  get("dismiss-error").addEventListener("click", () => setError());
   ui.ifcFile.addEventListener("change", () => {
     checkFile(ui.ifcFile.files[0]);
     ui.ifcFile.value = "";

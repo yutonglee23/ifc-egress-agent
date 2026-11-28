@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>IFC Egress Checker</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23294653'/%3E%3Cpath d='M9 23 23 9m-8 0h8v8' fill='none' stroke='%23d1edf2' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./lib.js"></script>
   <script defer src="./plan.js"></script>
@@ -14,7 +15,7 @@
   <header class="masthead">
     <div class="shell masthead-inner">
       <span class="brand-mark" aria-hidden="true">↗</span>
-      <div>
+      <div class="masthead-title">
         <h1>IFC Egress Checker</h1>
         <p>Exit door widths and room-to-exit travel distances</p>
       </div>
@@ -26,6 +27,7 @@
       <div class="upload-target" id="drop-zone">
         <button type="button" class="button primary" id="choose-file" disabled>Upload IFC</button>
         <span>or drop an .ifc file here</span>
+        <strong id="upload-name" hidden></strong>
         <input type="file" id="ifc-file" accept=".ifc" hidden>
       </div>
       <form class="sample-form" id="sample-form">
@@ -50,18 +52,20 @@
       <progress aria-label="Check in progress"></progress>
       <span id="progress-text"></span>
     </div>
-    <p class="notice error-notice" id="error" role="alert" hidden></p>
+    <div class="notice error-notice" id="error" hidden>
+      <p id="error-message" role="alert"></p>
+      <button type="button" id="dismiss-error" aria-label="Dismiss error">×</button>
+    </div>
     <noscript><p class="notice error-notice">Enable JavaScript to use the checker.</p></noscript>
 
     <section class="panel report-summary" id="summary" aria-label="Check summary" hidden>
       <div class="model-summary">
         <p class="section-label">Checked model</p>
         <h2 id="model-name"></h2>
-        <p class="model-meta" id="model-meta"></p>
-        <p class="ruleset" id="ruleset"></p>
+        <p class="model-context"><span id="model-meta"></span><span id="ruleset"></span></p>
       </div>
       <div class="severity-counts" id="severity-counts" aria-label="Findings by severity"></div>
-      <p class="verification" id="unverified" hidden><span aria-hidden="true">!</span> Thresholds not yet verified against the code.</p>
+      <p class="verification" id="unverified" hidden><span aria-hidden="true">!</span> The limits were transcribed from the cited code pages and still need human verification (see rules.yaml in the repository).</p>
     </section>
 
     <div class="workspace" id="workspace" hidden>
@@ -88,9 +92,9 @@
             <canvas id="heatmap" aria-hidden="true"></canvas>
             <svg id="overlay" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Plan geometry">
               <defs>
-                <pattern id="unchecked-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
-                  <rect width="8" height="8" fill="#e6e9ee"></rect>
-                  <path d="M 0 0 V 8" stroke="#a1acb9" stroke-width="2"></path>
+                <pattern id="unchecked-hatch" patternUnits="userSpaceOnUse" width="8" height="8">
+                  <rect width="8" height="8" fill="var(--hatch-base)"></rect>
+                  <rect width="2" height="8" fill="var(--hatch-stripe)"></rect>
                 </pattern>
               </defs>
               <g id="rooms"></g>
@@ -111,15 +115,15 @@
               <p class="legend-title">Walking distance</p>
               <p id="legend-note" class="muted" hidden></p>
               <div id="distance-scale" class="distance-scale">
-                <div class="limit-track" id="limit-track">
-                  <span class="limit-marker" id="limit-marker"></span>
-                </div>
-                <div class="scale-ramp" id="scale-ramp"></div>
+                <div class="scale-ramp" id="scale-ramp" aria-hidden="true"></div>
                 <div class="scale-ends"><span>0 m</span><span id="scale-max"></span></div>
               </div>
             </div>
             <div class="symbol-key" aria-label="Plan symbols">
-              <span><i class="exit-key" aria-hidden="true"></i> Exit</span>
+              <span><i class="exit-key status-pass" aria-hidden="true"></i> Passing exit</span>
+              <span><i class="exit-key status-fail" aria-hidden="true"></i> Failing exit</span>
+              <span><i class="door-key status-warning" aria-hidden="true"></i> Warning door</span>
+              <span><i class="door-key status-data_issue" aria-hidden="true"></i> Data-issue door</span>
               <span><i class="unchecked-key" aria-hidden="true"></i> Not checked</span>
               <span><i class="fail-key" aria-hidden="true"></i> Failing room</span>
             </div>

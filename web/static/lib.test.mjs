@@ -4,9 +4,9 @@ import { test } from "node:test";
 import lib from "./lib.js";
 
 const {
-  boundsOf, distanceAt, distanceColor, fieldScale, fitBounds, formatMeasure,
-  geometryPoints, indexResults, locateFinding, modelToScreen, polygonAnchor,
-  rasterRowToCanvas, screenToModel, travelLimit, zoomAt,
+  boundsOf, connectedExitCount, distanceAt, distanceColor, fieldScale, fitBounds, formatDistanceReading,
+  formatMeasure, geometryPoints, hasPlanGeometry, indexResults, locateFinding, modelToScreen, panToBounds,
+  polygonAnchor, polygonContainsBox, rasterRowToCanvas, screenToModel, spacePolygons, travelLimits, zoomAt,
 } = lib;
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const bundled = read("./sample_results.json");
@@ -17,11 +17,11 @@ function near(actual, expected, tolerance = 1e-8) {
   actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) < tolerance));
 }
 
-for (const [results, limits] of [[bundled, [36, 18, 36, 36, 36]], [example, [20]]]) {
+for (const [results, limits] of [[bundled, [[36], [18], [36], [36], [36]]], [example, [[20]]]]) {
   test(`${results.model.file_name} has linkable findings and per-storey limits`, () => {
     const index = indexResults(results);
     assert.equal(index.findings.size, results.findings.length);
-    assert.deepEqual(results.storeys.map((s) => travelLimit(index.byStorey.get(s.id))), limits);
+    assert.deepEqual(results.storeys.map((s) => travelLimits(index.byStorey.get(s.id))), limits);
 
     const ordered = [...index.findings.values()];
     assert.ok(ordered.slice(0, results.summary.by_severity.fail).every((f) => f.severity === "fail"));
@@ -54,9 +54,9 @@ for (const [results, limits] of [[bundled, [36, 18, 36, 36, 36]], [example, [20]
       near(screenToModel(zoomAt(camera, anchor, camera.scale * 2), anchor), screenToModel(camera, anchor));
 
       const field = storey.distance_field;
-      const limit = travelLimit(index.byStorey.get(storey.id));
-      const max = fieldScale(field, limit);
-      assert.ok(max >= limit && max >= field.max_value);
+      const limits = travelLimits(index.byStorey.get(storey.id));
+      const max = fieldScale(field, limits);
+      assert.ok(limits.every((limit) => max >= limit) && max >= field.max_value);
       const values = new Set();
       for (let row = 0; row < field.rows; row += 1) {
         assert.equal(rasterRowToCanvas(row, field.rows), field.rows - 1 - row);
@@ -96,11 +96,12 @@ test("optional thresholds and geometry can be absent", () => {
   assert.deepEqual(locateFinding(index, noFootprint), { storey: floor, element: undefined });
   assert.deepEqual(geometryPoints(noFootprint.geometry), []);
   assert.deepEqual(geometryPoints({ type: "point", coords: [[1, 2]] }), []);
-  assert.equal(travelLimit([]), null);
-  assert.equal(travelLimit([noFootprint, { ...noFootprint, required: { value: 18, unit: "m" } }]), null);
+  assert.deepEqual(travelLimits([]), []);
   assert.equal(distanceAt(null, [1, 2]), null);
   assert.equal(formatMeasure({ value: null, unit: "mm" }), "Unavailable");
   assert.equal(formatMeasure({ value: 0, unit: "m", comparator: "<=" }), "≤ 0 m");
+  assert.equal(formatMeasure({ value: 38, unit: "m" }), "38.0 m");
+  assert.equal(formatMeasure({ value: 700, unit: "mm" }), "700 mm");
 });
 
 test("distance colours clamp to the ramp and labels can sit inside concave rooms", () => {
@@ -111,4 +112,86 @@ test("distance colours clamp to the ramp and labels can sit inside concave rooms
   assert.deepEqual(boundsOf(room), [0, 0, 6, 6]);
   const [x, y] = polygonAnchor(room);
   assert.ok(x > 0 && y > 0 && x < 6 && y < 6 && (x < 2 || y < 2));
+});
+
+test("selecting an element changes only the pan needed to reveal its bounds", () => {
+  const fitted = fitBounds([0, 0, 20, 10], 200, 120);
+  const exit = { position: [0, 2], line: [[0, 1], [0, 3]] };
+  assert.equal(panToBounds(fitted, boundsOf([exit.position, ...exit.line]), 200, 120), fitted);
+
+  const zoomed = { scale: 10, x: 10, y: 90 };
+  assert.deepEqual(panToBounds(zoomed, [-3, 3, 0, 5], 200, 120), { ...zoomed, x: 30 });
+  assert.deepEqual(panToBounds(zoomed, [3, -8, 5, -6], 200, 120), { ...zoomed, y: 40 });
+  assert.deepEqual(panToBounds(zoomed, [3, 8, 5, 12], 200, 120), { ...zoomed, y: 120 });
+  assert.equal(panToBounds(zoomed, [-5, -5, 25, 15], 200, 120), zoomed);
+  const offscreen = panToBounds(zoomed, [25, 3, 28, 5], 200, 120);
+  assert.deepEqual(offscreen, { ...zoomed, x: -80 });
+  assert.equal(panToBounds(offscreen, [25, 3, 28, 5], 200, 120), offscreen);
+  assert.equal(panToBounds(fitted, boundsOf([exit.position]), 200, 120, 14), fitted);
+  const doorPan = panToBounds(zoomed, [20, 4, 20, 4], 200, 120, 14);
+  assert.deepEqual(modelToScreen(doorPan, [20, 4]), [186, 50]);
+});
+
+test("mixed travel limits are unique, sorted and included in the distance scale", () => {
+  const required = (value, unit = "m", rule_id = "travel_distance") => ({ rule_id, required: { value, unit } });
+  const findings = [required(36), required(18), required(18), required(850, "mm"), required(10, "m", "door_width")];
+  const limits = travelLimits(findings);
+  assert.deepEqual(limits, [18, 36]);
+  assert.equal(fieldScale({ values: [[24]] }, limits), 36);
+  assert.equal(fieldScale({ values: [[42.3]] }, limits), 43);
+});
+
+test("connected exit counts prefer the reported value and otherwise exclude travel data issues", () => {
+  const storey = { doors: [
+    { id: "connected", is_exit: true }, { id: "disconnected", is_exit: true }, { id: "internal", is_exit: false },
+  ] };
+  const findings = [
+    { rule_id: "travel_distance", severity: "data_issue", element: { global_id: "disconnected" } },
+    { rule_id: "door_width", severity: "data_issue", element: { global_id: "connected" } },
+  ];
+  assert.equal(connectedExitCount(storey, findings), 1);
+  assert.equal(connectedExitCount(storey, []), 2);
+  assert.equal(connectedExitCount({ ...storey, exits_connected: 0 }, findings), 0);
+  assert.equal(connectedExitCount({ ...storey, exits_connected: 2 }, findings), 2);
+});
+
+test("hover readings mark downsampled distances as approximate", () => {
+  const field = { origin: [0, 0], cell_size: 0.5, rows: 1, cols: 2, values: [[3.26, null]] };
+  assert.equal(formatDistanceReading(field, [0.1, 0.1]), "≈ 3.3 m");
+  assert.equal(formatDistanceReading({ ...field, cell_size: 0.25 }, [0.1, 0.1]), "3.3 m");
+  assert.equal(formatDistanceReading(field, [0.6, 0.1]), "—");
+  assert.equal(formatDistanceReading(field, null), "—");
+});
+
+test("multi-part room geometry includes separate polygons and retains the legacy fallback", () => {
+  const polygon = [[0, 0], [4, 0], [4, 4], [0, 4]];
+  const separatePart = [[10, 0], [12, 0], [12, 2], [10, 2]];
+  const parts = [polygon, separatePart];
+  assert.deepEqual(spacePolygons({ polygon, parts }), parts);
+  assert.deepEqual(spacePolygons({ polygon }), [polygon]);
+  assert.deepEqual(spacePolygons({ polygon, parts: [] }), [polygon]);
+  assert.deepEqual(boundsOf(spacePolygons({ polygon, parts }).flat()), [0, 0, 12, 4]);
+});
+
+test("empty geometry is equivalent to null when locating a finding on the plan", () => {
+  const location = { storey: { id: "L1" } };
+  for (const geometry of [null, { type: "point", coords: [] }, { type: "path", coords: [] },
+    { type: "polygon", coords: [] }]) {
+    assert.deepEqual(geometryPoints(geometry), []);
+    assert.equal(hasPlanGeometry({ geometry }, location), false);
+    assert.equal(hasPlanGeometry({ geometry }, { ...location, element: { position: [1, 2] } }), true);
+  }
+  const geometry = { type: "path", coords: [[1, 2], [3, 4]] };
+  assert.equal(hasPlanGeometry({ geometry }, location), true);
+  assert.equal(hasPlanGeometry({ geometry }, {}), false);
+});
+
+test("labels fit inside the polygon even near a concave notch or a narrow strip", () => {
+  const room = [[0, 0], [8, 0], [8, 6], [5, 6], [5, 2], [4, 2], [4, 6], [0, 6]];
+  assert.equal(polygonContainsBox(room, [1, 1, 3, 4]), true);
+  assert.equal(polygonContainsBox(room, [3, 1, 6, 3]), false);
+  assert.equal(polygonContainsBox(room, [4.1, 3, 4.9, 5]), false);
+  const balcony = [[0, 0], [8, 0], [8, 1], [0, 1]];
+  assert.equal(polygonContainsBox(balcony, [2, 0.1, 5, 0.9]), true);
+  assert.equal(polygonContainsBox(balcony, [2, -0.1, 5, 1.1]), false);
 });

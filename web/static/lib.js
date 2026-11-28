@@ -15,7 +15,8 @@
   function formatMeasure(measure) {
     if (measure?.value == null) return "Unavailable";
     const sign = { ">=": "≥ ", "<=": "≤ " }[measure.comparator] || "";
-    return `${sign}${number.format(measure.value)} ${measure.unit}`.trim();
+    const formatter = measure.unit === "m" && !measure.comparator ? metres : number;
+    return `${sign}${formatter.format(measure.value)} ${measure.unit}`.trim();
   }
 
   function bySeverity(a, b) {
@@ -53,11 +54,19 @@
     return { storey, element: match?.storey === storey ? match?.element : undefined };
   }
 
-  function travelLimit(findings) {
+  function travelLimits(findings) {
     const limits = new Set(findings
       .filter((f) => f.rule_id === "travel_distance" && f.required?.unit === "m")
       .map((f) => f.required.value));
-    return limits.size === 1 ? [...limits][0] : null;
+    return [...limits].sort((a, b) => a - b);
+  }
+
+  function connectedExitCount(storey, findings) {
+    if (storey.exits_connected != null) return storey.exits_connected;
+    const disconnected = new Set(findings
+      .filter((f) => f.rule_id === "travel_distance" && f.severity === "data_issue")
+      .map((f) => f.element.global_id));
+    return storey.doors.filter((door) => door.is_exit && !disconnected.has(door.id)).length;
   }
 
   function boundsOf(points) {
@@ -100,12 +109,32 @@
     return { scale, x: sx - mx * scale, y: sy + my * scale };
   }
 
+  function panToBounds(camera, [minX, minY, maxX, maxY], width, height, padding = 0) {
+    const [left, top] = modelToScreen(camera, [minX, maxY]);
+    const [right, bottom] = modelToScreen(camera, [maxX, minY]);
+    // If the target is larger than the viewport, leave it alone while it spans that axis.
+    const shift = (a, b) => Math.max(Math.min(a, b), Math.min(0, Math.max(a, b)));
+    const dx = shift(padding - left, width - right - padding);
+    const dy = shift(padding - top, height - bottom - padding);
+    return dx || dy ? { scale: camera.scale, x: camera.x + dx, y: camera.y + dy } : camera;
+  }
+
   function geometryPoints(geometry) {
     if (!geometry) return [];
+    const minimum = { point: 1, path: 2, polygon: 3 }[geometry.type];
     const points = geometry.type === "point" ? [geometry.coords] : geometry.coords;
-    if (!Array.isArray(points)) return [];
+    if (!minimum || !Array.isArray(points) || points.length < minimum) return [];
     return points.every((point) => Array.isArray(point) && point.length === 2 &&
       point.every(Number.isFinite)) ? points : [];
+  }
+
+  function hasPlanGeometry(finding, { storey, element }) {
+    return Boolean(storey && (element || geometryPoints(finding.geometry).length));
+  }
+
+  function spacePolygons(space) {
+    if (space.parts?.length) return space.parts;
+    return space.polygon ? [space.polygon] : [];
   }
 
   function distanceAt(field, [x, y]) {
@@ -116,13 +145,20 @@
     return field.values[row]?.[col] ?? null;
   }
 
+  function formatDistanceReading(field, point) {
+    const value = point ? distanceAt(field, point) : null;
+    if (value == null) return "—";
+    const approximate = field.cell_size > 0.25 ? "≈ " : "";
+    return `${approximate}${metres.format(value)} m`;
+  }
+
   function rasterRowToCanvas(row, rows) {
     // Grid row zero is at the bottom of the plan.
     return rows - 1 - row;
   }
 
-  function fieldScale(field, limit) {
-    let max = Math.max(1, limit ?? 0, field?.max_value ?? 0);
+  function fieldScale(field, limits) {
+    let max = Math.max(1, ...limits, field?.max_value ?? 0);
     for (const row of field?.values ?? []) {
       for (const value of row) max = Math.max(max, value ?? 0);
     }
@@ -143,6 +179,16 @@
       Math.round(channel + (viridis[index + 1][i] - channel) * mix));
   }
 
+  function horizontalCrossings(polygon, y) {
+    const crossings = [];
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const [ax, ay] = polygon[j];
+      const [bx, by] = polygon[i];
+      if ((ay > y) !== (by > y)) crossings.push(ax + (bx - ax) * (y - ay) / (by - ay));
+    }
+    return crossings.sort((a, b) => a - b);
+  }
+
   function polygonAnchor(polygon, bounds = boundsOf(polygon)) {
     const [minX, minY, maxX, maxY] = bounds;
     let best = [(minX + maxX) / 2, (minY + maxY) / 2];
@@ -150,13 +196,7 @@
     // Find an interior label position even for concave rooms.
     for (const fraction of [0.5, 0.3, 0.7, 0.15, 0.85]) {
       const y = minY + fraction * (maxY - minY);
-      const crossings = [];
-      for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-        const [ax, ay] = polygon[j];
-        const [bx, by] = polygon[i];
-        if ((ay > y) !== (by > y)) crossings.push(ax + (bx - ax) * (y - ay) / (by - ay));
-      }
-      crossings.sort((a, b) => a - b);
+      const crossings = horizontalCrossings(polygon, y);
       for (let i = 0; i + 1 < crossings.length; i += 2) {
         const width = crossings[i + 1] - crossings[i];
         const weightedWidth = width * (1 - Math.abs(fraction - 0.5));
@@ -168,10 +208,27 @@
     return best;
   }
 
+  function polygonContainsBox(polygon, [left, bottom, right, top]) {
+    // Reject any edge that enters the label box, including concave notches between its corners.
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const [ax, ay] = polygon[j];
+      const [bx, by] = polygon[i];
+      const low = Math.max(bottom, Math.min(ay, by));
+      const high = Math.min(top, Math.max(ay, by));
+      if (low > high) continue;
+      const x1 = ay === by ? ax : ax + (bx - ax) * (low - ay) / (by - ay);
+      const x2 = ay === by ? bx : ax + (bx - ax) * (high - ay) / (by - ay);
+      if (Math.max(x1, x2) >= left && Math.min(x1, x2) <= right) return false;
+    }
+    const x = (left + right) / 2;
+    return horizontalCrossings(polygon, (bottom + top) / 2).filter((crossing) => crossing < x).length % 2 === 1;
+  }
+
   const api = {
-    severity, number, metres, formatMeasure, indexResults, locateFinding, travelLimit,
-    boundsOf, centeredCamera, fitBounds, modelToScreen, screenToModel, zoomAt,
-    geometryPoints, distanceAt, rasterRowToCanvas, fieldScale, distanceColor, polygonAnchor,
+    severity, number, metres, formatMeasure, indexResults, locateFinding, travelLimits, connectedExitCount,
+    boundsOf, centeredCamera, fitBounds, modelToScreen, screenToModel, zoomAt, panToBounds,
+    geometryPoints, hasPlanGeometry, spacePolygons, distanceAt, formatDistanceReading,
+    rasterRowToCanvas, fieldScale, distanceColor, polygonAnchor, polygonContainsBox,
   };
   if (typeof module === "object") module.exports = api;
   else globalThis.Egress = api;

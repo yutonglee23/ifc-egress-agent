@@ -3,12 +3,13 @@ const PlanView = (() => {
 
   const {
     severity, metres, number, boundsOf, centeredCamera, fitBounds, modelToScreen,
-    screenToModel, zoomAt, geometryPoints, distanceAt, rasterRowToCanvas, fieldScale,
-    distanceColor, polygonAnchor,
+    screenToModel, zoomAt, panToBounds, geometryPoints, formatDistanceReading, rasterRowToCanvas, fieldScale,
+    distanceColor, spacePolygons, polygonAnchor, polygonContainsBox,
   } = globalThis.Egress;
   const svgNS = "http://www.w3.org/2000/svg";
   const pointsText = (points) => points.map((point) => point.join(",")).join(" ");
   const spaceName = (space) => space.long_name || space.name || space.id;
+  const markerRadius = 12;
   const ramp = Array.from({ length: 256 }, (_, step) => distanceColor(step, 255));
 
   function svg(tag, attributes = {}, parent = null) {
@@ -18,13 +19,13 @@ const PlanView = (() => {
     return node;
   }
 
-  function makeTarget(node, label, id) {
+  function makeTarget(node, label, id, tabIndex = 0) {
     const title = svg("title", {}, node);
     title.textContent = label;
     if (id) {
       node.dataset.finding = id;
       node.setAttribute("role", "button");
-      node.setAttribute("tabindex", "0");
+      node.setAttribute("tabindex", tabIndex);
       node.setAttribute("aria-label", label);
     }
   }
@@ -74,10 +75,9 @@ const PlanView = (() => {
       this.scale = get("distance-scale");
       this.ramp = get("scale-ramp");
       this.scaleMax = get("scale-max");
-      this.limitTrack = get("limit-track");
-      this.limitMarker = get("limit-marker");
       this.legendNote = get("legend-note");
       this.heatToggle = get("show-heatmap");
+      this.showHeatmap = this.heatToggle.checked;
       this.pathToggle = get("show-paths");
       this.labelToggle = get("show-labels");
       this.fitButton = get("fit-plan");
@@ -85,7 +85,10 @@ const PlanView = (() => {
       this.ramp.style.backgroundImage = `linear-gradient(90deg, ${ramp
         .filter((_, i) => i % 17 === 0).map((color) => `rgb(${color.join(" ")})`).join(", ")})`;
       this.fitButton.addEventListener("click", () => this.fit());
-      this.heatToggle.addEventListener("change", () => this.queueDraw());
+      this.heatToggle.addEventListener("change", () => {
+        this.showHeatmap = this.heatToggle.checked;
+        this.queueDraw();
+      });
       this.pathToggle.addEventListener("change", () => {
         this.updateSelection();
         this.queueDraw();
@@ -115,11 +118,12 @@ const PlanView = (() => {
       new ResizeObserver(() => this.resize()).observe(this.view);
     }
 
-    setStorey(storey, findings, byElement, limit) {
+    setStorey(storey, findings, byElement, limits) {
       this.storey = storey;
       this.field = storey?.distance_field;
       this.finding = null;
       this.selectedElement = null;
+      this.relatedDoor = null;
       this.doorNodes = [];
       this.labelNodes = [];
       this.camera = null;
@@ -132,10 +136,11 @@ const PlanView = (() => {
       this.empty.textContent = storey ? "No room, wall or door geometry on this storey." : "No storeys in this report.";
       this.fitButton.disabled = !storey;
       this.heatToggle.disabled = !this.field;
+      this.heatToggle.checked = Boolean(this.field && this.showHeatmap);
 
-      const max = fieldScale(this.field, limit);
+      const max = fieldScale(this.field, limits);
       this.raster = this.field ? makeRaster(this.field, max) : null;
-      this.updateLegend(limit, max);
+      this.updateLegend(limits, max);
       if (storey) {
         for (const room of storey.spaces) this.addRoom(room, byElement.get(room.id)?.[0]);
         for (const wall of storey.walls) {
@@ -148,21 +153,24 @@ const PlanView = (() => {
       this.fit();
     }
 
-    updateLegend(limit, max) {
+    updateLegend(limits, max) {
       this.scale.hidden = !this.field;
       const notes = [];
       if (!this.field) notes.push("No distance field on this storey.");
-      if (limit == null && this.storey) notes.push("No travel limit reported for this storey.");
-      if (!this.field && limit != null) notes.push(`Travel limit ${number.format(limit)} m.`);
+      if (limits.length) {
+        const values = limits.map((limit) => `${number.format(limit)} m`);
+        notes.push(`Travel ${limits.length === 1 ? "limit" : "limits"} · ${values.join(", ")}`);
+      } else if (this.storey) notes.push("No travel limit reported for this storey.");
       this.legendNote.textContent = notes.join(" ");
       this.legendNote.hidden = !notes.length;
       this.scaleMax.textContent = `${number.format(max)} m`;
-      this.limitTrack.hidden = limit == null;
-      if (limit == null) return;
-      this.limitTrack.style.setProperty("--limit-position", `${limit / max * 100}%`);
-      this.limitMarker.textContent = `${number.format(limit)} m limit`;
-      this.limitMarker.classList.toggle("align-end", limit / max > 0.72);
-      this.limitMarker.classList.toggle("align-start", limit / max < 0.28);
+      this.ramp.replaceChildren(...limits.map((limit) => {
+        const marker = document.createElement("span");
+        marker.className = "limit-marker";
+        marker.style.left = `${limit / max * 100}%`;
+        marker.title = `${number.format(limit)} m limit`;
+        return marker;
+      }));
     }
 
     addRoom(room, finding) {
@@ -171,24 +179,35 @@ const PlanView = (() => {
       const name = spaceName(room);
       const distance = room.max_travel_m == null ? "Distance unavailable" : `${metres.format(room.max_travel_m)} m max`;
       const note = unchecked ? room.note || "Not checked" : distance;
-      const polygon = svg("polygon", {
-        points: pointsText(room.polygon), class: `room status-${status}`,
-      }, this.rooms);
-      polygon.dataset.info = `${name} · ${note}`;
-      if (unchecked) polygon.dataset.unchecked = "true";
-      makeTarget(polygon, `${polygon.dataset.info}${finding && !unchecked ? ` · ${severity[finding.severity].label}` : ""}`,
-        unchecked ? null : finding?.id);
+      const value = unchecked ? "Not checked" : room.max_travel_m == null ? "—" : `${metres.format(room.max_travel_m)} m`;
+      const info = `${name} · ${note}`;
+      const target = unchecked ? null : finding;
+      spacePolygons(room).forEach((points, index) => {
+        const polygon = svg("polygon", { points: pointsText(points), class: `room status-${status}` }, this.rooms);
+        polygon.dataset.info = info;
+        if (unchecked) polygon.dataset.unchecked = "true";
+        makeTarget(polygon, target ? `${info} · ${severity[target.severity].label}` : info,
+          target?.id, index === 0 ? 0 : -1);
+        this.addRoomLabel(points, name, value, status);
+      });
+    }
 
-      const bounds = boundsOf(room.polygon);
+    addRoomLabel(polygon, name, value, status) {
       const label = svg("text", { class: "room-label" }, this.labels);
       const labelName = svg("tspan", { x: 0, y: -3 }, label);
       const labelValue = svg("tspan", { x: 0, y: 10, class: `label-value status-${status}` }, label);
-      const value = unchecked ? "Not checked" : room.max_travel_m == null ? "—" : `${metres.format(room.max_travel_m)} m`;
       labelValue.textContent = value;
+      labelName.textContent = name;
+      if (!this.labelFont) {
+        const font = getComputedStyle(label);
+        this.labelFont = `${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
+      }
+      this.ctx.font = this.labelFont;
+      const bounds = boundsOf(polygon);
       this.labelNodes.push({
-        label, labelName, labelValue, name, value, anchor: polygonAnchor(room.polygon, bounds),
-        width: bounds[2] - bounds[0], height: bounds[3] - bounds[1],
-        order: severity[status]?.order ?? 4, area: room.area_m2 ?? 0,
+        label, labelName, labelValue, polygon, anchor: polygonAnchor(polygon, bounds),
+        nameWidth: this.ctx.measureText(name).width, valueWidth: this.ctx.measureText(value).width,
+        order: severity[status]?.order ?? 4, area: (bounds[2] - bounds[0]) * (bounds[3] - bounds[1]),
       });
     }
 
@@ -226,22 +245,30 @@ const PlanView = (() => {
     select(finding, element, focus = false) {
       this.finding = finding;
       this.selectedElement = element;
+      this.relatedDoor = null;
       this.updateSelection();
-      if (!focus) return;
+      if (focus) {
+        const points = this.elementPoints();
+        const marker = element?.position || finding?.geometry?.type === "point";
+        this.revealPoints(points.length ? points : geometryPoints(finding?.geometry), marker ? markerRadius + 2 : 0);
+      }
+    }
 
-      const points = [...geometryPoints(finding?.geometry), ...this.elementPoints()];
-      const bounds = boundsOf(points);
-      if (!bounds || !this.camera) return;
-      const [minX, minY, maxX, maxY] = bounds;
-      const fitted = fitBounds(bounds, this.width, this.height, 40);
-      this.camera = centeredCamera([(minX + maxX) / 2, (minY + maxY) / 2],
-        this.width, this.height, Math.min(this.camera.scale, fitted.scale));
-      this.queueDraw();
+    selectRelatedDoor(door) {
+      this.relatedDoor = door;
+      this.updateSelection();
+      this.revealPoints([door.position, ...(door.line ?? [])], markerRadius + 2);
+    }
+
+    revealPoints(points, padding) {
+      if (points.length && this.camera) {
+        this.camera = panToBounds(this.camera, boundsOf(points), this.width, this.height, padding);
+      }
     }
 
     elementPoints() {
       const element = this.selectedElement;
-      if (element?.polygon) return element.polygon;
+      if (element?.polygon) return spacePolygons(element).flat();
       if (element?.position) return [element.position, ...(element.line ?? [])];
       if (element?.bounds) {
         const [minX, minY, maxX, maxY] = element.bounds;
@@ -253,12 +280,18 @@ const PlanView = (() => {
     updateSelection() {
       this.selection.replaceChildren();
       this.selectionDots = [];
+      if (this.relatedDoor) this.selectionDot(this.relatedDoor.position, markerRadius, "selected-marker");
+      for (const route of this.routes.children) {
+        route.classList.toggle("dimmed", Boolean(this.finding && route.dataset.finding !== this.finding.id));
+      }
       if (!this.finding) return this.queueDraw();
 
       const { geometry, severity: status } = this.finding;
       const points = geometryPoints(geometry);
       const element = this.selectedElement;
-      if (geometry?.type === "polygon" && points.length >= 3) this.outline(points);
+      if (element?.parts?.length) {
+        for (const part of spacePolygons(element)) this.outline(part);
+      } else if (geometry?.type === "polygon" && points.length) this.outline(points);
       else if (element?.polygon || element?.bounds) this.outline(this.elementPoints());
 
       if (geometry?.type === "path" && points.length >= 2 && this.pathToggle.checked) {
@@ -269,7 +302,7 @@ const PlanView = (() => {
         this.selectionDot(points.at(-1), 8, `route-end status-${status}`);
       }
       const point = geometry?.type === "point" ? points[0] ?? element?.position : element?.position;
-      if (point) this.selectionDot(point, 12, "selected-marker");
+      if (point) this.selectionDot(point, markerRadius, "selected-marker");
       if (!element && geometry?.type === "path" && points.length && !this.pathToggle.checked) {
         this.selectionDot(points[0], 8, "selected-marker");
       }
@@ -343,7 +376,7 @@ const PlanView = (() => {
       for (const layer of [this.rooms, this.walls, this.routes, this.selection]) {
         layer.setAttribute("transform", transform);
       }
-      this.hatch.setAttribute("patternTransform", `rotate(45) scale(${1 / camera.scale})`);
+      this.hatch.setAttribute("patternTransform", `rotate(-45) scale(${1 / camera.scale})`);
       this.routes.style.display = this.pathToggle.checked ? "" : "none";
       this.labels.style.display = this.labelToggle.checked ? "" : "none";
       for (const { dot, radius } of this.selectionDots ?? []) dot.setAttribute("r", radius / camera.scale);
@@ -367,25 +400,29 @@ const PlanView = (() => {
     drawLabels() {
       const occupied = [];
       for (const entry of this.labelNodes) {
-        const { label, labelName, labelValue, anchor, name, value, width, height } = entry;
+        const { label, labelName, labelValue, polygon, anchor, nameWidth, valueWidth } = entry;
         const [x, y] = modelToScreen(this.camera, anchor);
-        const roomWidth = width * this.camera.scale;
-        const roomHeight = height * this.camera.scale;
-        const maxChars = Math.floor((roomWidth - 8) / 6);
-        const twoLines = roomHeight >= 29 && maxChars >= 6;
-        const title = name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name;
-        const halfWidth = Math.max(twoLines ? title.length : 0, value.length) * 3 + 4;
-        const halfHeight = twoLines ? 14 : 8;
-        const box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight };
-        const visible = roomWidth >= value.length * 6 + 6 && roomHeight >= 16 &&
-          box.left >= 0 && box.right <= this.width && box.top >= 0 && box.bottom <= this.height &&
-          !occupied.some((other) => overlaps(box, other));
-        label.style.display = visible ? "" : "none";
-        if (!visible) continue;
-        occupied.push(box);
-        label.setAttribute("transform", `translate(${x} ${y})`);
-        labelName.textContent = twoLines ? title : "";
-        labelValue.setAttribute("y", twoLines ? 10 : 4);
+        const options = [[true, true], [true, false], [false, true]];
+        label.style.display = "none";
+        for (const [showName, showValue] of options) {
+          const twoLines = showName && showValue;
+          const halfWidth = Math.max(showName ? nameWidth : 0, showValue ? valueWidth : 0) / 2 + 4;
+          const halfHeight = twoLines ? 16 : 10;
+          const box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight };
+          if (box.left < 0 || box.right > this.width || box.top < 0 || box.bottom > this.height ||
+              occupied.some((other) => overlaps(box, other))) continue;
+          const lowerLeft = screenToModel(this.camera, [box.left, box.bottom]);
+          const upperRight = screenToModel(this.camera, [box.right, box.top]);
+          if (!polygonContainsBox(polygon, [...lowerLeft, ...upperRight])) continue;
+          occupied.push(box);
+          label.style.display = "";
+          label.setAttribute("transform", `translate(${x} ${y})`);
+          labelName.style.display = showName ? "" : "none";
+          labelValue.style.display = showValue ? "" : "none";
+          labelName.setAttribute("y", twoLines ? -3 : 4);
+          labelValue.setAttribute("y", twoLines ? 10 : 4);
+          break;
+        }
       }
     }
 
@@ -442,8 +479,8 @@ const PlanView = (() => {
     }
 
     showCursor(point, info = "", unchecked = false) {
-      const value = point && this.camera && !unchecked ? distanceAt(this.field, screenToModel(this.camera, point)) : null;
-      this.cursor.textContent = `Walking distance · ${value == null ? "—" : `${metres.format(value)} m`}`;
+      const location = point && this.camera && !unchecked ? screenToModel(this.camera, point) : null;
+      this.cursor.textContent = `Walking distance · ${formatDistanceReading(this.field, location)}`;
       this.hover.textContent = info;
     }
   };
