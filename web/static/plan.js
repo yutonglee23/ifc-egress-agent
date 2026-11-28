@@ -122,6 +122,7 @@ const PlanView = (() => {
       this.field = storey?.distance_field;
       this.finding = null;
       this.selectedElement = null;
+      this.relatedDoor = null;
       this.doorNodes = [];
       this.labelNodes = [];
       this.camera = null;
@@ -243,13 +244,24 @@ const PlanView = (() => {
     select(finding, element, focus = false) {
       this.finding = finding;
       this.selectedElement = element;
+      this.relatedDoor = null;
       this.updateSelection();
-      if (!focus) return;
+      if (focus) {
+        const points = this.elementPoints();
+        this.revealPoints(points.length ? points : geometryPoints(finding?.geometry));
+      }
+    }
 
-      const points = this.elementPoints();
-      const bounds = boundsOf(points.length ? points : geometryPoints(finding?.geometry));
-      if (!bounds || !this.camera) return;
-      this.camera = panToBounds(this.camera, bounds, this.width, this.height);
+    selectRelatedDoor(door) {
+      this.relatedDoor = door;
+      this.updateSelection();
+      this.revealPoints([door.position, ...(door.line ?? [])]);
+    }
+
+    revealPoints(points) {
+      if (points.length && this.camera) {
+        this.camera = panToBounds(this.camera, boundsOf(points), this.width, this.height);
+      }
     }
 
     elementPoints() {
@@ -266,6 +278,7 @@ const PlanView = (() => {
     updateSelection() {
       this.selection.replaceChildren();
       this.selectionDots = [];
+      if (this.relatedDoor) this.selectionDot(this.relatedDoor.position, 12, "selected-marker");
       for (const route of this.routes.children) {
         route.classList.toggle("dimmed", Boolean(this.finding && route.dataset.finding !== this.finding.id));
       }

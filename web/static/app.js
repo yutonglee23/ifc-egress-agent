@@ -344,6 +344,32 @@
     }
   }
 
+  function relatedDoors(relatedElements) {
+    const list = element("ul", "related-elements");
+    let activeButton;
+    for (const { global_id, name, note } of relatedElements) {
+      const match = state.index.elements.get(global_id);
+      const button = element("button", "button", name || match?.element.name || global_id);
+      button.type = "button";
+      button.disabled = !match?.element.position;
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => {
+        if (match.storey !== state.storey) showStorey(match.storey);
+        plan.selectRelatedDoor(match.element);
+        activeButton?.setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-pressed", "true");
+        activeButton = button;
+        const { top, bottom } = plan.view.getBoundingClientRect();
+        if (bottom <= 0 || top >= window.innerHeight) plan.view.scrollIntoView({ block: "nearest" });
+      });
+      const item = element("li");
+      item.append(button);
+      if (note) item.append(element("p", "muted", note));
+      list.append(item);
+    }
+    return section("Likely exits", list);
+  }
+
   function renderDetail() {
     ui.detail.replaceChildren();
     const finding = state.selected;
@@ -367,6 +393,7 @@
       measures.append(part);
     }
     ui.detail.append(measures);
+    if (finding.related_elements?.length) ui.detail.append(relatedDoors(finding.related_elements));
     if (finding.fix_hint) ui.detail.append(section("Suggested fix", element("p", "", finding.fix_hint)));
     if (rule?.citation) ui.detail.append(section("Code citation", citationBlock(rule.citation)));
     if (rule?.assumptions?.length) {

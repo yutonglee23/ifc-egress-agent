@@ -344,6 +344,10 @@ select {
 .detail-measures dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .detail-section { border-top: 1px solid #e2e8eb; padding-top: 7px; font-size: 13px; overflow-wrap: anywhere; }
 .detail-section h4 { margin-bottom: 3px; font-size: 12px; color: #254858; }
+.related-elements { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.related-elements li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+.related-elements .button { min-height: 29px; padding: 3px 8px; white-space: normal; overflow-wrap: anywhere; }
+.related-elements .button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .citation > * + * { margin-top: 3px; }
 .citation a { display: inline-block; }
 .assumptions { margin: 0; padding-left: 18px; }
