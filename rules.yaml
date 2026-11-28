@@ -65,10 +65,12 @@ rules:
       quote: "for all other Use Classifications not provided with balcony approach: 36m to the nearest protected exit"
     assumptions:
       - "Doors marked FireExit or IsExternal are treated as protected exits or discharge points; distances are measured to the door's centre, as in the Part A definition."
+      - "For travel distance, a marked door counts only if its doorway connects to a walkable cell in a space eligible for measurement."
       - "The shortest walking path hugs corners, while the code measures along the centreline of the exit route, so reported distances can be slightly short; results above 90% of the limit are warnings."
       - "On storeys with two or more exits, the 18 m deadend limit before a point of choice (B11.2) is not checked separately."
       - "Walking distance is computed on a plan grid (default 0.25 m) with 16 move directions and no corner cutting; error about 2-3%."
       - "Neighbouring spaces separated by a gap under 0.3 m with no wall in it (e.g. an open stair beside a hall) are treated as connected."
       - "A wall blocks walking only if its body spans part of 0.5-1.5 m above the storey floor, so bulkheads and upper-level wall segments assigned to the storey do not."
+      - "An unfilled through-opening in a wall is walkable if its body reaches the adjacent space floor and clears the top of the walking band."
       - "Each storey is checked on its own. Furniture and fixed obstructions are not modelled."
       - "Lift shafts and external spaces (balconies, terraces, or Pset_SpaceCommon.IsExternal) are not checked; they are shown as 'not checked', never as passing."

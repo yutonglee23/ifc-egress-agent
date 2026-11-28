@@ -80,13 +80,31 @@ def _opening(d: Door, cell: float):
     return LineString(d.line).buffer(reach, cap_style="flat")
 
 
-def _blocks(w: Wall, storey: Storey, p: dict[str, Any]) -> bool:
+def _blocks(z_min: float | None, z_max: float | None, storey: Storey, p: dict[str, Any]) -> bool:
     """A wall blocks walking only if its body occupies the walking band above this storey's floor.
     Bulkheads and wall segments of the storey above (often assigned to the lower storey) do not."""
-    if w.z_min is None or w.z_max is None or storey.elevation is None:
+    if z_min is None or z_max is None or storey.elevation is None:
         return True
     lo, hi = p.get("wall_block_band_m", [0.5, 1.5])
-    return w.z_min < storey.elevation + hi and w.z_max > storey.elevation + lo
+    return z_min < storey.elevation + hi and z_max > storey.elevation + lo
+
+
+def wall_passages(wall: Wall, storey: Storey, p: dict[str, Any]):
+    """Floor-level unfilled openings, clipped to their host wall."""
+    if wall.footprint is None or not wall.voids:
+        return None
+    _, headroom = p.get("wall_block_band_m", [0.5, 1.5])
+    search = float(p.get("space_gap_tolerance_m", 0.0)) / 2
+    passages = []
+    for footprint, z_min, z_max in wall.voids:
+        # Room geometry can start at the finish above the storey's structural datum.
+        floor = min((s.z_min for s in storey.spaces
+                     if s.z_min is not None and s.footprint is not None and not is_shaft(s)
+                     and s.footprint.dwithin(footprint, search + 0.001)),
+                    default=storey.elevation)
+        if floor is not None and z_min <= floor + 0.001 and z_max >= floor + headroom:
+            passages.append(footprint.buffer(0.001).intersection(wall.footprint))
+    return unary_union(passages) if passages else None
 
 
 def _limit(n_exits: int, p: dict[str, Any]) -> tuple[float, str]:
@@ -139,36 +157,53 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
     # People walk through spaces, but never through lift shafts. Small wall-less gaps between
     # spaces (loose boundaries, open stairs) are closed by growing and shrinking half the tolerance.
     route_spaces = [s.footprint for s in storey.spaces if s.footprint is not None and not is_shaft(s)]
+    blocked = []
+    for w in storey.walls:
+        parts = [fp for fp, lo, hi in (w.parts or [(w.footprint, w.z_min, w.z_max)])
+                 if fp is not None and _blocks(lo, hi, storey, p)]
+        if not parts:
+            continue
+        passage = wall_passages(w, storey, p)
+        if passage is None:
+            blocked.extend(parts)
+        else:
+            route_spaces.append(passage)
+            blocked.append(unary_union(parts).difference(passage))
     floor = unary_union(route_spaces)
     tol = float(p.get("space_gap_tolerance_m", 0.0))
     if tol > 0:
         floor = floor.buffer(tol / 2, join_style="mitre").buffer(-tol / 2, join_style="mitre")
     walk = grid.mask(floor)
-    walls = unary_union([w.footprint for w in storey.walls if w.footprint is not None and _blocks(w, storey, p)])
+    walls = unary_union(blocked)
     if not walls.is_empty:
         # A wall thinner than one cell would let cells on both sides touch; widen it by half a cell.
         walk &= ~grid.mask(walls.buffer(grid.cell / 2))
-    for d in storey.doors:
-        walk |= grid.mask(_opening(d, grid.cell))
+    # A doorway can join the floor but cannot, by itself, make a walkable area.
+    anchors = walk & grid.mask(unary_union([s.footprint for s in measurable]))
+    openings = [_opening(d, grid.cell) for d in storey.doors if d.line]
+    for opening in openings:
+        walk |= grid.mask(opening)
 
     # Travel distance is measured to the centre of the exit door (FS Code Part A definition).
     exit_cells = {d.global_id: grid.mask(Point(d.position).buffer(grid.cell * 0.75)) & walk for d in exits}
+    sources = np.zeros_like(walk)
+    for m in exit_cells.values():
+        sources |= m
+    barrier = walls.difference(unary_union(openings)) if not walls.is_empty else None
+    field = geodesic_distance(walk, sources, grid.cell, barrier=barrier, origin=grid.origin, anchors=anchors)
+    reachable = np.isfinite(field.dist)
+    connected = {gid: m & reachable for gid, m in exit_cells.items() if (m & reachable).any()}
     for d in exits:
-        if not exit_cells[d.global_id].any():
+        if d.global_id not in connected:
             out.append(finding(RULE_ID, "data_issue", ifc_type="IfcDoor", global_id=d.global_id, name=d.name, storey_id=sid,
                                geometry={"type": "point", "coords": list(d.position)},
                                message=f"Exit door {d.name or d.global_id} does not connect to any walkable space, so it is not counted as an exit.",
                                fix_hint="Check that the door sits in a wall next to a modelled space."))
-    connected = {gid: m for gid, m in exit_cells.items() if m.any()}
     if not connected:
         _no_exits(storey, out, reason="none of the marked exit doors connects to a walkable space")
         unmeasured.update({s.global_id: "no marked exit connects to a walkable space" for s in measurable})
         return StoreyResult(out, {s.global_id: None for s in measurable}, grid, None, skipped, unmeasured)
 
-    sources = np.zeros_like(walk)
-    for m in connected.values():
-        sources |= m
-    field = geodesic_distance(walk, sources, grid.cell)
     exits_in = defaultdict(set)  # connected area -> exits that serve it
     for gid, m in connected.items():
         for comp in np.unique(field.component[m]):
@@ -204,7 +239,8 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
         dmax = float(d[r, c])
         max_travel[s.global_id] = round(dmax, 1)
         pts = [grid.xy(rr, cc) for rr, cc in field.path_to_source(r, c)]
-        geometry = ({"type": "path", "coords": [[round(x, 3), round(y, 3)] for x, y in LineString(pts).simplify(grid.cell).coords]}
+        # Remove collinear points only. A tolerance can shortcut a turn around a wall.
+        geometry = ({"type": "path", "coords": [list(xy) for xy in LineString(pts).simplify(0).coords]}
                     if len(pts) >= 2 else {"type": "point", "coords": grid.xy(r, c)})
 
         # Part of the space with no route at all is a failure in its own right, whatever the rest measures.

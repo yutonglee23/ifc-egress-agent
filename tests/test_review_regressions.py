@@ -6,13 +6,15 @@ import sys
 from pathlib import Path
 
 import ifcopenshell
+import ifcopenshell.api.aggregate
 import ifcopenshell.api.pset
+import ifcopenshell.api.root
 import ifcopenshell.util.element as ue
 import pytest
 from shapely.geometry import LineString, box
 
 from egress import mcp_server as m
-from egress.ifc_loader import BuildingModel, Door, Space, Storey, Wall
+from egress.ifc_loader import BuildingModel, Door, Space, Storey, Wall, load_model
 from egress.report import build_results, check_file
 from egress.rules import door_width, travel_distance
 from egress.ruleset import load_ruleset
@@ -62,6 +64,17 @@ def test_exit_outside_the_walkable_area_does_not_relax_the_limit():
     f = next(f for f in res.findings if f["element"]["global_id"] == "R")
     assert f["required"]["value"] == 18 and f["severity"] == "fail"  # ~22 m, single real exit
     assert sev(res.findings, "STRAY") == "data_issue"
+
+
+def test_exit_opening_inside_the_grid_needs_a_walkable_interior():
+    room = box_room("R", "Room", 0, 0, 5, 5)
+    terrace = box_room("T", "Terrace", 7, 0, 11, 5)
+    # A separate terrace is inside the grid extent if it also has an enclosing wall.
+    st = Storey("S1", "L1", 0.0, spaces=[room, terrace], doors=[door("E", (7, 3), "y", exit_=True)],
+                walls=[wall(0, (7, 0), (7, 5)), wall(1, (11, 0), (11, 5))])
+    res = travel_distance.check_storey(st, TD)
+    assert sev(res.findings, "E") == "data_issue"
+    assert res.field is None and "no marked exit connects" in res.unmeasured["R"]
 
 
 def test_routes_do_not_pass_through_lift_shafts():
@@ -116,6 +129,80 @@ def test_results_do_not_change_when_the_building_is_moved_up(office, tmp_path):
     model.write(str(moved))
     dist = lambda r: {f["element"]["name"]: f["measured"]["value"] for f in r["findings"] if f["rule_id"] == "travel_distance"}
     assert dist(check_file(moved)) == dist(check_file(office))
+
+
+def test_wall_geometry_can_live_in_its_aggregated_parts(office, tmp_path):
+    model = ifcopenshell.open(str(office))
+    parent = next(w for w in model.by_type("IfcWall") if w.Name == "W-C1")
+    part = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuildingElementPart")
+    ifcopenshell.api.aggregate.assign_object(model, products=[part], relating_object=parent)
+    part.ObjectPlacement = parent.ObjectPlacement
+    part.Representation = parent.Representation
+    parent.Representation = None
+    assembled = tmp_path / "assembled.ifc"
+    model.write(assembled)
+
+    (storey,) = load_model(assembled).storeys
+    drawn_wall = next(w for w in storey.walls if w.global_id == parent.GlobalId)
+    assert drawn_wall.footprint.bounds == pytest.approx((0, 4.9, 24, 5.1))
+    assert (drawn_wall.z_min, drawn_wall.z_max) == pytest.approx((0, 3))
+    assert check_file(assembled)["summary"] == check_file(office)["summary"]
+
+
+def test_only_parts_intersecting_the_walking_band_block_routes():
+    a = box_room("A", "Room A", 0, 0, 5, 5)
+    b = box_room("B", "Room B", 5, 0, 10, 5)
+    low = box(4.9, 0, 5.1, 2)
+    high = box(4.9, 2, 5.1, 5)
+    assembled = Wall("W", None, "S1", low.union(high), 0, 3, [(low, 0, 3), (high, 2, 3)])
+    st = Storey("S1", "L1", 0.0, spaces=[a, b], walls=[assembled], doors=[door("E", (0, 3), "y", exit_=True)])
+    res = travel_distance.check_storey(st, TD)
+    assert sev(res.findings, "B") == "pass"
+
+
+def test_reported_path_keeps_a_turn_around_a_partition():
+    partition = box(2.15, 0, 2.25, 2.25)
+    room = box_room("R", "Room", 0, 0, 6, 6)
+    st = Storey("S1", "L1", 0.0, spaces=[room], walls=[Wall("W", None, "S1", partition)],
+                doors=[door("E", (0, 3), "y", exit_=True)])
+    (result,) = travel_distance.check_storey(st, TD).findings
+    assert LineString(result["geometry"]["coords"]).disjoint(partition)
+
+
+def test_grid_route_does_not_clip_a_door_jamb():
+    partition = box(2.025, 0, 2.175, 6)
+    room = box_room("R", "Room", 0, 0, 6, 6)
+    st = Storey("S1", "L1", 0.0, spaces=[room], walls=[Wall("W", None, "S1", partition)],
+                doors=[door("E", (0, 2.5), "y", exit_=True), door("D", (2.1, 1), "y", width=800)])
+    (result,) = travel_distance.check_storey(st, TD).findings
+    solid = partition.difference(box(2, 0.6, 2.2, 1.4))
+    assert LineString(result["geometry"]["coords"]).disjoint(solid)
+
+
+@pytest.mark.parametrize("kind, reachable", [("opening", True), ("raised", False), ("recess", False), ("window", False)])
+def test_only_floor_level_unfilled_through_openings_connect_rooms(office, tmp_path, kind, reachable):
+    model = ifcopenshell.open(str(office))
+    d = next(d for d in model.by_type("IfcDoor") if d.Name == "D01")
+    (filling,) = d.FillsVoids
+    opening = filling.RelatingOpeningElement
+    if kind == "window":
+        filling.RelatedBuildingElement = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWindow")
+    else:
+        model.remove(filling)
+    model.remove(d)
+    if kind == "raised":
+        loc = opening.ObjectPlacement.RelativePlacement.Location
+        x, y, z = loc.Coordinates
+        loc.Coordinates = (x, y, z + 0.4)
+    if kind == "recess":
+        opening.PredefinedType = "RECESS"
+    altered = tmp_path / f"{kind}.ifc"
+    model.write(altered)
+
+    results = check_file(altered)
+    room = next(s for s in results["storeys"][0]["spaces"] if s["name"] == "101")
+    assert (room["max_travel_m"] is not None) is reachable
+    assert all(d["name"] != "D01" for d in results["storeys"][0]["doors"])
 
 
 def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path):
