@@ -106,10 +106,9 @@ The test asks for code **and prompts**. Every prompt given to an AI tool is in [
 | Who | What |
 |---|---|
 | **Author (Yutong Li)** | Chose the two rules and the jurisdiction; set the ground rules (code decides, AI explains, edits only after confirmation, no API key needed); decided which open models could be downloaded. <!-- add: checked thresholds against the PDF; tested the web page and asked for changes; recorded the video --> |
-| **Claude Code** | Plan and contracts; IFC loader, both rules, distance algorithm, exit hints, report; MCP server and skill; web API; tests; transcribing and checking thresholds against the PDF; this README. Reviewed and integrated the other tools' work. |
-| **Codex CLI** | Research on open IFC samples and on the FS Code clauses (`sources/`); the synthetic IFC generator and its tests (`tools/make_test_ifc.py`). |
-| **Antigravity** | The web front end in `web/static/`, built against the JSON contract. <!-- pending --> |
-| **Gemini CLI** | A read-only second review of the code and this README. <!-- pending --> |
+| **Claude Code** | Plan and contracts; IFC loader, both rules, distance algorithm, exit hints, report; MCP server and skill; web API; tests; transcribing and checking thresholds against the PDF; fixing what the review found; this README. Reviewed and integrated the other tools' work. |
+| **Codex CLI** | Research on open IFC samples and on the FS Code clauses (`sources/`); the synthetic IFC generator (`tools/make_test_ifc.py`); the web front end (`web/static/`); CI; and, in a separate read-only session, the independent review that found the false passes listed above. |
+| **Antigravity** | Used the web page in a real browser and reported problems with screenshots (`docs/qa/`). <!-- pending --> |
 
 ## What I would do next
 
