@@ -30,7 +30,7 @@ rules:
         - [1501, 3000, 1500]                 # rows 1501-1750 ... 2751-3000 are all 1500 mm
       absolute_min_mm: 750                   # B13.4 (printed p.43, PDF p.52): rooms/storeys over 3 persons
       warning_margin_mm: 50                  # widths within this margin above the minimum are warnings
-      plausible_range_mm: [500, 3000]        # outside this range the value is treated as a data error
+      plausible_range_mm: [500, 6000]        # outside this range the value is treated as a data error (6 m allows garage/roller doors)
     citation:
       document: "Code of Practice for Fire Safety in Buildings 2011 (2024 Edition), Buildings Department, HKSAR"
       clause: "Table B2 and its note 2 (printed p.34); B13.4 (printed p.43); occupant capacity from B4.1 / Table B1 (printed p.25)"
@@ -71,3 +71,4 @@ rules:
       - "Neighbouring spaces separated by a gap under 0.3 m with no wall in it (e.g. an open stair beside a hall) are treated as connected."
       - "A wall blocks walking only if its body spans part of 0.5-1.5 m above the storey floor, so bulkheads and upper-level wall segments assigned to the storey do not."
       - "Each storey is checked on its own. Furniture and fixed obstructions are not modelled."
+      - "Lift shafts and external spaces (balconies, terraces, or Pset_SpaceCommon.IsExternal) are not checked; they are shown as 'not checked', never as passing."

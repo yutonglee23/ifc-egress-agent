@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 import ifcopenshell
-import ifcopenshell.api
+import ifcopenshell.api.attribute
+import ifcopenshell.api.pset
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.unit as uunit
 from mcp.server.mcpserver import MCPServer
@@ -52,6 +53,17 @@ def _key(path: str) -> str:
     if not p.exists():
         raise ValueError(f"File not found: {p}")
     return str(p)
+
+
+_files: dict[str, ifcopenshell.file] = {}
+
+
+def _ifc(key: str) -> ifcopenshell.file:
+    """Open once and keep a reference: an entity whose file object is garbage-collected
+    points at freed memory, and touching it crashes the process."""
+    if key not in _files:
+        _files[key] = ifcopenshell.open(key)
+    return _files[key]
 
 
 def _run(path: str) -> dict[str, Any]:
@@ -93,7 +105,7 @@ def get_finding(path: str, finding_id: str) -> dict[str, Any]:
     if f is None:
         raise ValueError(f"No finding {finding_id}; run check_model again to refresh ids.")
     rule = next(r for r in res["ruleset"]["rules"] if r["id"] == f["rule_id"])
-    el = ifcopenshell.open(key).by_guid(f["element"]["global_id"])
+    el = _ifc(key).by_guid(f["element"]["global_id"])
     props = {"Name": el.Name}
     if el.is_a("IfcDoor"):
         props.update(OverallWidth=el.OverallWidth, OverallHeight=el.OverallHeight,
@@ -134,7 +146,7 @@ def propose_fix(path: str, global_id: str, property: str, value: str, reason: st
     walls are out of scope: describe those to the user instead.
     """
     key = _key(path)
-    el = ifcopenshell.open(key).by_guid(global_id)
+    el = _ifc(key).by_guid(global_id)
     kind = EDITABLE.get((el.is_a(), property))
     if kind is None:
         allowed = ", ".join(f"{t}.{p}" for t, p in EDITABLE)

@@ -111,6 +111,15 @@ def test_near_limit_is_a_warning():
     assert severities(res.findings)["A"] == "warning"
 
 
+def test_lift_shafts_and_balconies_are_not_checked():
+    st = two_rooms()
+    st.spaces.append(Space("L", "L1", "Lift shaft", "S1", box(21, 0.1, 23, 2)))  # unreachable on purpose
+    st.spaces.append(Space("BAL", "B1", "Balkon", "S1", box(21, 3, 23, 5.9)))
+    res = travel_distance.check_storey(st, TD)
+    assert set(res.skipped) == {"L", "BAL"}
+    assert {"L", "BAL"}.isdisjoint(severities(res.findings))
+
+
 def test_room_without_route_fails_and_storey_without_exits_is_data_issue():
     st = two_rooms()
     st.doors = [d for d in st.doors if d.global_id != "D1"]  # remove the connecting door

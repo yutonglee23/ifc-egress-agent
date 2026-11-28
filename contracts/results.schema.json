@@ -104,7 +104,9 @@
         "polygon": { "$ref": "#/$defs/polygon" },
         "area_m2": { "type": ["number", "null"] },
         "max_travel_m": { "type": ["number", "null"], "description": "Longest walking distance from any point in the space to the nearest exit; null if not reachable or not computed" },
-        "status": { "$ref": "#/$defs/severity" }
+        "status": { "$ref": "#/$defs/severity" },
+        "checked": { "type": "boolean", "description": "false for spaces the travel rule does not apply to (lift shafts, balconies); draw them as not checked, not as passing" },
+        "note": { "type": ["string", "null"], "description": "Why the space was not checked" }
       }
     },
     "door": {

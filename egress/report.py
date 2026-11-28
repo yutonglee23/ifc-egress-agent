@@ -63,9 +63,11 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
         for s in st.spaces:
             if s.footprint is None:
                 continue
+            note = (res.skipped or {}).get(s.global_id)
             spaces.append({"id": s.global_id, "name": s.name, "long_name": s.long_name, "polygon": _ring(s.footprint),
                            "area_m2": round(s.footprint.area, 2), "max_travel_m": res.max_travel.get(s.global_id),
-                           "status": worst(by_element.get(s.global_id, []))})
+                           "status": worst(by_element.get(s.global_id, [])),
+                           "checked": note is None, "note": f"Not checked: {note}" if note else None})
         doors = [{"id": d.global_id, "name": d.name, "position": [round(v, 3) for v in d.position],
                   "line": [[round(x, 3), round(y, 3)] for x, y in d.line] if d.line else None,
                   "width_mm": None if d.width_mm is None else round(d.width_mm, 1),

@@ -16,7 +16,21 @@ from egress.ifc_loader import Door, Space, Storey
 
 STAIR_WORDS = re.compile(r"stair|treppe|stiege|staircase|樓梯|楼梯", re.I)
 EXIT_WORDS = re.compile(r"exit|fire ?escape|ausgang|flucht|haust(ü|ue)r|eingang|entrance|出口|安全", re.I)
+LIFT_WORDS = re.compile(r"\blift|elevator|aufzug|fahrstuhl|shaft|schacht|升降機|电梯|電梯", re.I)
+OUTDOOR_WORDS = re.compile(r"balcon|balkon|terrace|terrasse|loggia|露台|阳台|陽台", re.I)
 PROBE = 0.6  # metres beyond the door face where we look for a space on each side
+
+
+def skip_reason(space: Space) -> str | None:
+    """Spaces the travel-distance rule does not apply to, and why."""
+    text = f"{space.name or ''} {space.long_name or ''}"
+    if space.is_external:
+        return "external space (Pset_SpaceCommon.IsExternal)"
+    if LIFT_WORDS.search(text):
+        return "lift or shaft (lifts are not part of an exit route)"
+    if OUTDOOR_WORDS.search(text):
+        return "balcony or terrace (outside the storey's escape routes)"
+    return None
 
 
 def _space_at(spaces: list[Space], p: Point) -> Space | None:

@@ -51,6 +51,7 @@ class Space:
     long_name: str | None
     storey_id: str | None
     footprint: Polygon | None
+    is_external: bool = False  # Pset_SpaceCommon.IsExternal
 
 
 @dataclass
@@ -229,8 +230,9 @@ def load_model(path: str | Path) -> BuildingModel:
 
     for sp in spaces:
         st = storey_for(sp)
+        external = (uel.get_pset(sp, "Pset_SpaceCommon") or {}).get("IsExternal") is True
         st.spaces.append(Space(sp.GlobalId, sp.Name, getattr(sp, "LongName", None), st.global_id,
-                               _largest_polygon(plan(sp))))
+                               _largest_polygon(plan(sp)), external))
     for w in walls:
         st = storey_for(w)
         fp, z0, z1 = meshes.get(w.id(), (None, None, None))

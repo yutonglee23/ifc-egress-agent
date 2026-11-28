@@ -18,6 +18,7 @@ from shapely.ops import unary_union
 
 from egress.distance import DistanceField, geodesic_distance
 from egress.exits import candidates as exit_candidates
+from egress.exits import skip_reason
 from egress.findings import finding
 from egress.ifc_loader import Door, Storey, Wall
 
@@ -48,6 +49,7 @@ class StoreyResult:
     max_travel: dict[str, float | None]  # space id -> metres
     grid: Grid | None
     field: DistanceField | None
+    skipped: dict[str, str] | None = None  # space id -> why it was not checked
 
 
 def _make_grid(bounds, cell: float, max_cells: int) -> Grid:
@@ -142,7 +144,12 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
 
     field = geodesic_distance(walk, sources, grid.cell)
     max_travel: dict[str, float | None] = {}
+    skipped: dict[str, str] = {}
     for s in spaces:
+        reason = skip_reason(s)
+        if reason:
+            skipped[s.global_id] = reason
+            continue
         m = grid.mask(s.footprint) & walk
         label = s.long_name or s.name or s.global_id
         full = f"{s.name} {s.long_name}".strip() if s.name and s.long_name else label
@@ -179,7 +186,7 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
             message=(f"From the farthest point of {label}, the nearest exit is {dmax:.1f} m away, "
                      f"{verdict} the {limit:.0f} m limit ({why})."),
             fix_hint=fix, geometry={"type": "path", "coords": path}))
-    return StoreyResult(out, max_travel, grid, field)
+    return StoreyResult(out, max_travel, grid, field, skipped)
 
 
 def _ring(poly) -> list[list[float]]:
