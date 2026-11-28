@@ -1,11 +1,5 @@
 [
   {
-    "id": "office_l1",
-    "path": "samples/synthetic/office_l1.ifc",
-    "name": "Office L1 (synthetic)",
-    "description": "One storey, two exits. An exit door exactly at the minimum width (warning) and a door with no width (data issue)."
-  },
-  {
     "id": "dead_end_l1",
     "path": "samples/synthetic/dead_end_l1.ifc",
     "name": "Dead-end corridor (synthetic)",
@@ -16,6 +10,12 @@
     "path": "data/raw/tuwien_custom/CustomTestModel-EscapeRouteAnalysis-ZDB-v2.exits.ifc",
     "name": "TU Wien escape-route test model, exits marked (CC BY 4.0)",
     "description": "Five storeys. Built by tools/fetch_samples.py then tools/mark_exits.py. The ground-floor office unit has one exit and fails the 18 m limit."
+  },
+  {
+    "id": "office_l1",
+    "path": "samples/synthetic/office_l1.ifc",
+    "name": "Office L1 (synthetic)",
+    "description": "One storey, two exits. An exit door exactly at the minimum width (warning) and a door with no width (data issue)."
   },
   {
     "id": "tuwien",

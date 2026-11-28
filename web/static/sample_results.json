@@ -4,7 +4,7 @@
   "file_name": "CustomTestModel-EscapeRouteAnalysis-ZDB-v2.exits.ifc",
   "ifc_schema": "IFC4",
   "project_name": "Projekt",
-  "checked_at": "2026-11-28T11:35:08+00:00",
+  "checked_at": "2026-11-28T11:50:34+00:00",
   "tool_version": "0.1.0",
   "element_counts": {
    "IfcBuildingStorey": 5,
@@ -6293,12 +6293,12 @@
       1.3,
       null,
       null,
-      1.1,
-      0.9,
-      0.8,
-      0.8,
-      0.8,
-      0.9,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       null,
       null,
       null,
@@ -6391,12 +6391,12 @@
       1.5,
       null,
       null,
-      1.3,
-      1.1,
-      1.1,
-      1.0,
-      1.1,
-      1.1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       null,
       null,
       null,
@@ -6489,12 +6489,12 @@
       1.7,
       null,
       null,
-      1.5,
-      1.4,
-      1.3,
-      1.2,
-      1.3,
-      1.4,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       null,
       null,
       null,
@@ -6587,12 +6587,12 @@
       1.9,
       null,
       null,
-      1.7,
-      1.6,
-      1.6,
-      1.5,
-      1.6,
-      1.6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       null,
       null,
       null,
@@ -6685,12 +6685,12 @@
       2.2,
       null,
       null,
-      1.9,
-      1.9,
-      1.8,
-      1.8,
-      1.8,
-      1.9,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       null,
       null,
       null,
@@ -41576,7 +41576,7 @@
       ]
      ],
      "area_m2": 4.94,
-     "max_travel_m": 7.1,
+     "max_travel_m": 7.3,
      "status": "pass",
      "checked": true,
      "note": null
@@ -41876,7 +41876,7 @@
       ]
      ],
      "area_m2": 2.4,
-     "max_travel_m": 7.8,
+     "max_travel_m": 7.6,
      "status": "pass",
      "checked": true,
      "note": null
@@ -47082,18 +47082,18 @@
       null,
       null,
       null,
-      7.8,
-      7.6,
-      7.5,
-      7.4,
-      7.3,
-      7.2,
-      7.2,
       null,
       null,
-      2.8,
-      2.6,
-      2.3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       2.1,
       1.8,
       1.6,
@@ -48978,16 +48978,39 @@
       null,
       null,
       null,
+      10.7,
+      10.5,
+      10.3,
+      10.1,
+      9.9,
+      9.7,
+      9.6,
+      9.4,
+      9.3,
+      9.2,
+      9.1,
+      9.0,
+      9.0,
+      8.9,
+      8.9,
+      null,
+      7.3,
+      7.2,
+      7.1,
+      7.0,
+      7.0,
+      6.9,
+      6.9,
+      6.9,
+      7.0,
       null,
       null,
       null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
+      0.6,
+      0.4,
+      0.2,
+      0.4,
+      0.6,
       null,
       null,
       null,
@@ -49011,31 +49034,8 @@
       0.2,
       0.4,
       0.6,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      0.6,
-      0.4,
-      0.2,
-      0.4,
-      0.6,
-      null,
-      null,
+      0.8,
+      1.1,
       null,
       null,
       null,
@@ -49137,7 +49137,7 @@
       0.6,
       0.7,
       0.9,
-      1.2,
+      1.1,
       null,
       null,
       6.2,
@@ -55391,7 +55391,7 @@
       ]
      ],
      "area_m2": 4.94,
-     "max_travel_m": 7.1,
+     "max_travel_m": 7.3,
      "status": "pass",
      "checked": true,
      "note": null
@@ -55691,7 +55691,7 @@
       ]
      ],
      "area_m2": 2.4,
-     "max_travel_m": 7.8,
+     "max_travel_m": 7.6,
      "status": "pass",
      "checked": true,
      "note": null
@@ -60837,18 +60837,18 @@
       null,
       null,
       null,
-      7.8,
-      7.6,
-      7.5,
-      7.4,
-      7.3,
-      7.2,
-      7.2,
       null,
       null,
-      2.8,
-      2.6,
-      2.3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
       2.1,
       1.8,
       1.6,
@@ -62733,16 +62733,39 @@
       null,
       null,
       null,
+      10.7,
+      10.5,
+      10.3,
+      10.1,
+      9.9,
+      9.7,
+      9.6,
+      9.4,
+      9.3,
+      9.2,
+      9.1,
+      9.0,
+      9.0,
+      8.9,
+      8.9,
+      null,
+      7.3,
+      7.2,
+      7.1,
+      7.0,
+      7.0,
+      6.9,
+      6.9,
+      6.9,
+      7.0,
       null,
       null,
       null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
+      0.6,
+      0.4,
+      0.2,
+      0.4,
+      0.6,
       null,
       null,
       null,
@@ -62766,31 +62789,8 @@
       0.2,
       0.4,
       0.6,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      0.6,
-      0.4,
-      0.2,
-      0.4,
-      0.6,
-      null,
-      null,
+      0.8,
+      1.1,
       null,
       null,
       null,
@@ -62892,7 +62892,7 @@
       0.6,
       0.7,
       0.9,
-      1.2,
+      1.1,
       null,
       null,
       6.2,
@@ -66521,7 +66521,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 33.8 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 33.8 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -66580,7 +66580,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 24.8 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 24.8 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -66627,7 +66627,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 21.7 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 21.7 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -66666,7 +66666,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 26.0 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 26.0 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -66717,7 +66717,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 31.5 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 31.5 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -66780,7 +66780,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 38.0 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 38.0 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -66843,7 +66843,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 35.1 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 35.1 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -66910,7 +66910,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Gang, the nearest exit is 30.2 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of Gang, the nearest exit is 30.2 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -66973,7 +66973,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad/WC, the nearest exit is 20.3 m away, over the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of Bad/WC, the nearest exit is 20.3 m away, over the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
    "geometry": {
     "type": "path",
@@ -67488,7 +67488,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -67527,7 +67527,7 @@
     "storey_id": "3nSDuHNnTFoQVPVw1eWgAt"
    },
    "measured": {
-    "value": 7.8,
+    "value": 7.6,
     "unit": "m"
    },
    "required": {
@@ -67535,14 +67535,14 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 7.8 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 7.6 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
     "coords": [
      [
       -0.767,
-      -2.954
+      -3.204
      ],
      [
       0.983,
@@ -67578,7 +67578,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 7.8 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 7.8 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -67621,7 +67621,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 7.8 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 7.8 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -67664,7 +67664,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -67703,7 +67703,7 @@
     "storey_id": "1XToyD5eb608eIvc$niOb6"
    },
    "measured": {
-    "value": 7.8,
+    "value": 7.6,
     "unit": "m"
    },
    "required": {
@@ -67711,14 +67711,14 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 7.8 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 7.6 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
     "coords": [
      [
       -0.767,
-      -2.954
+      -3.204
      ],
      [
       0.983,
@@ -67754,7 +67754,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad, the nearest exit is 3.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad, the nearest exit is 3.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -67789,7 +67789,7 @@
     "storey_id": "3nSDuHNnTFoQVPVw1eWgAt"
    },
    "measured": {
-    "value": 7.1,
+    "value": 7.3,
     "unit": "m"
    },
    "required": {
@@ -67797,14 +67797,14 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad, the nearest exit is 7.1 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad, the nearest exit is 7.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
     "coords": [
      [
       -7.267,
-      2.046
+      1.796
      ],
      [
       -6.017,
@@ -67844,7 +67844,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad, the nearest exit is 3.5 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad, the nearest exit is 3.5 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -67883,7 +67883,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad, the nearest exit is 3.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad, the nearest exit is 3.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -67922,7 +67922,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad, the nearest exit is 3.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad, the nearest exit is 3.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -67957,7 +67957,7 @@
     "storey_id": "1XToyD5eb608eIvc$niOb6"
    },
    "measured": {
-    "value": 7.1,
+    "value": 7.3,
     "unit": "m"
    },
    "required": {
@@ -67965,14 +67965,14 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad, the nearest exit is 7.1 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad, the nearest exit is 7.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
     "coords": [
      [
       -7.267,
-      2.046
+      1.796
      ],
      [
       -6.017,
@@ -68012,7 +68012,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad, the nearest exit is 3.5 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad, the nearest exit is 3.5 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68051,7 +68051,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad, the nearest exit is 3.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad, the nearest exit is 3.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68090,7 +68090,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of K\u00fcche, the nearest exit is 8.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of K\u00fcche, the nearest exit is 8.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68133,7 +68133,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of K\u00fcche, the nearest exit is 8.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of K\u00fcche, the nearest exit is 8.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68176,7 +68176,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Treppenlauf, the nearest exit is 4.4 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Treppenlauf, the nearest exit is 4.4 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68211,7 +68211,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Treppenlauf, the nearest exit is 12.7 m away, within the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of Treppenlauf, the nearest exit is 12.7 m away, within the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68250,7 +68250,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Treppenlauf, the nearest exit is 3.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Treppenlauf, the nearest exit is 3.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68289,7 +68289,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Treppenlauf, the nearest exit is 3.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Treppenlauf, the nearest exit is 3.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68328,7 +68328,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Treppenlauf, the nearest exit is 3.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Treppenlauf, the nearest exit is 3.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68367,7 +68367,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Vorraum, the nearest exit is 5.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Vorraum, the nearest exit is 5.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68410,7 +68410,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Vorraum, the nearest exit is 2.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Vorraum, the nearest exit is 2.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68445,7 +68445,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Vorraum, the nearest exit is 2.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Vorraum, the nearest exit is 2.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68480,7 +68480,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Vorraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Vorraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68523,7 +68523,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Vorraum, the nearest exit is 5.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Vorraum, the nearest exit is 5.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68566,7 +68566,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Vorraum, the nearest exit is 2.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Vorraum, the nearest exit is 2.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68601,7 +68601,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Vorraum, the nearest exit is 2.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Vorraum, the nearest exit is 2.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68636,7 +68636,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Vorraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Vorraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68679,7 +68679,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of WC, the nearest exit is 4.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of WC, the nearest exit is 4.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68722,7 +68722,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of WC, the nearest exit is 5.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of WC, the nearest exit is 5.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68765,7 +68765,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of WC, the nearest exit is 3.0 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of WC, the nearest exit is 3.0 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68804,7 +68804,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of WC, the nearest exit is 3.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of WC, the nearest exit is 3.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68843,7 +68843,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of WC, the nearest exit is 4.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of WC, the nearest exit is 4.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68886,7 +68886,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of WC, the nearest exit is 5.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of WC, the nearest exit is 5.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68929,7 +68929,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of WC, the nearest exit is 3.0 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of WC, the nearest exit is 3.0 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -68968,7 +68968,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of WC, the nearest exit is 3.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of WC, the nearest exit is 3.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69007,7 +69007,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Wohnen, the nearest exit is 11.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Wohnen, the nearest exit is 11.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69054,7 +69054,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Wohnen, the nearest exit is 11.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Wohnen, the nearest exit is 11.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69101,7 +69101,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 10.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 10.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69148,7 +69148,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 9.5 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 9.5 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69191,7 +69191,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 9.7 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 9.7 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69230,7 +69230,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 10.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 10.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69277,7 +69277,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 9.5 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 9.5 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69320,7 +69320,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 9.7 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Wohnk\u00fcche, the nearest exit is 9.7 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69359,7 +69359,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 8.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 8.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69406,7 +69406,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 7.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 7.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69445,7 +69445,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 7.1 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 7.1 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69488,7 +69488,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 9.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 9.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69527,7 +69527,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 9.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 9.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69566,7 +69566,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 7.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 7.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69605,7 +69605,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 8.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 8.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69652,7 +69652,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 7.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 7.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69691,7 +69691,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 7.1 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 7.1 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69734,7 +69734,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 9.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 9.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69773,7 +69773,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 9.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 9.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69812,7 +69812,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Zimmer, the nearest exit is 7.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Zimmer, the nearest exit is 7.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69851,7 +69851,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Tiefgarage, the nearest exit is 19.8 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Tiefgarage, the nearest exit is 19.8 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69898,7 +69898,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 1, the nearest exit is 12.1 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 1, the nearest exit is 12.1 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69937,7 +69937,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 2, the nearest exit is 12.9 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 2, the nearest exit is 12.9 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -69980,7 +69980,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 3, the nearest exit is 14.4 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 3, the nearest exit is 14.4 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70027,7 +70027,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 4, the nearest exit is 15.9 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 4, the nearest exit is 15.9 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70062,7 +70062,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 5, the nearest exit is 18.0 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 5, the nearest exit is 18.0 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70109,7 +70109,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 6, the nearest exit is 19.8 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 6, the nearest exit is 19.8 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70156,7 +70156,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 7, the nearest exit is 16.8 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 7, the nearest exit is 16.8 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70203,7 +70203,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 8, the nearest exit is 18.0 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 8, the nearest exit is 18.0 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70254,7 +70254,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stellplatz 9, the nearest exit is 11.4 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stellplatz 9, the nearest exit is 11.4 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70293,7 +70293,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Schleuse, the nearest exit is 2.2 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Schleuse, the nearest exit is 2.2 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70328,7 +70328,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stiegenhaus, the nearest exit is 5.3 m away, within the 36 m limit (3 exits on this storey).",
+   "message": "From the farthest point of Stiegenhaus, the nearest exit is 5.3 m away, within the 36 m limit (3 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70363,7 +70363,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Eingangsbereich, the nearest exit is 14.6 m away, within the 18 m limit (single exit, so the whole route is a deadend).",
+   "message": "From the farthest point of Eingangsbereich, the nearest exit is 14.6 m away, within the 18 m limit (one exit serves this area, so the whole route is a deadend).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70402,7 +70402,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stiegenhaus, the nearest exit is 3.1 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Stiegenhaus, the nearest exit is 3.1 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70437,7 +70437,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 10.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 10.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70480,7 +70480,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 5.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 5.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70523,7 +70523,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad/WC, the nearest exit is 7.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad/WC, the nearest exit is 7.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70570,7 +70570,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 10.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 10.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70617,7 +70617,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 6.4 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70664,7 +70664,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad/WC, the nearest exit is 3.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad/WC, the nearest exit is 3.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70707,7 +70707,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 9.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 9.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70750,7 +70750,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 7.6 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 7.6 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70793,7 +70793,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad/WC, the nearest exit is 3.0 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad/WC, the nearest exit is 3.0 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70832,7 +70832,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad/WC, the nearest exit is 3.3 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad/WC, the nearest exit is 3.3 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70871,7 +70871,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of B\u00fcro, the nearest exit is 9.9 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of B\u00fcro, the nearest exit is 9.9 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70914,7 +70914,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Abstellraum, the nearest exit is 7.8 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Abstellraum, the nearest exit is 7.8 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70957,7 +70957,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad/WC, the nearest exit is 3.2 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad/WC, the nearest exit is 3.2 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -70996,7 +70996,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Bad/WC, the nearest exit is 3.5 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Bad/WC, the nearest exit is 3.5 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -71035,7 +71035,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stiegenhaus, the nearest exit is 3.1 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Stiegenhaus, the nearest exit is 3.1 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
@@ -71070,7 +71070,7 @@
     "unit": "m",
     "comparator": "<="
    },
-   "message": "From the farthest point of Stiegenhaus, the nearest exit is 3.1 m away, within the 36 m limit (4 exits on this storey).",
+   "message": "From the farthest point of Stiegenhaus, the nearest exit is 3.1 m away, within the 36 m limit (4 exits serve this area; the 18 m deadend part before a point of choice is not checked).",
    "fix_hint": null,
    "geometry": {
     "type": "path",
