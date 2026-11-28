@@ -1,0 +1,14 @@
+[
+  {
+    "id": "office_l1",
+    "file": "synthetic/office_l1.ifc",
+    "name": "Office L1 (synthetic)",
+    "description": "One storey, 6 spaces, 2 exits. Known issues: a 750 mm exit door, a door with no width, three rooms over the travel limit."
+  },
+  {
+    "id": "dead_end_l1",
+    "file": "synthetic/dead_end_l1.ifc",
+    "name": "Dead-end corridor (synthetic)",
+    "description": "A 32 m corridor with a single narrow exit at one end; the far rooms are well over the travel limit."
+  }
+]

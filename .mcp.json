@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ifc-egress": {
+      "command": "uv",
+      "args": ["run", "python", "-m", "egress.mcp_server"]
+    }
+  }
+}

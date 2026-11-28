@@ -196,7 +196,7 @@ def load_model(path: str | Path) -> BuildingModel:
         warnings.append("The model has no IfcBuildingStorey; all elements are placed on one unnamed storey.")
         storeys["__none__"] = Storey("__none__", None, None)
 
-    spaces, doors = model.by_type("IfcSpace"), model.by_type("IfcDoor")
+    spaces, doors = list(model.by_type("IfcSpace")), list(model.by_type("IfcDoor"))
     walls = [w for t in WALL_TYPES for w in model.by_type(t)]
     footprints = _mesh_footprints(model, spaces + doors + walls)
 
