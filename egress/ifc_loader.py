@@ -20,7 +20,7 @@ import ifcopenshell.util.placement
 import ifcopenshell.util.unit as uunit
 import numpy as np
 import shapely
-from shapely.geometry import MultiPoint, Polygon
+from shapely.geometry import MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 
 WALL_TYPES = ("IfcWall", "IfcCurtainWall")  # IfcWallStandardCase is a subtype of IfcWall in IFC2X3/IFC4
@@ -50,8 +50,10 @@ class Space:
     name: str | None
     long_name: str | None
     storey_id: str | None
-    footprint: Polygon | None
+    footprint: BaseGeometry | None  # Polygon or MultiPolygon: every part of the space is kept
     is_external: bool = False  # Pset_SpaceCommon.IsExternal
+    area_m2: float | None = None  # from the footprint, else from Qto_SpaceBaseQuantities
+    area_source: str | None = None
 
 
 @dataclass
@@ -113,13 +115,57 @@ def _footprint(verts: np.ndarray, faces: np.ndarray) -> BaseGeometry | None:
     return None if geom.is_empty else geom
 
 
-def _largest_polygon(geom: BaseGeometry | None) -> Polygon | None:
+def _polygonal(geom: BaseGeometry | None, min_part_m2: float = 0.05) -> BaseGeometry | None:
+    """Keep every polygon part (a space can be in several pieces), dropping slivers."""
+    if geom is None:
+        return None
+    parts = [geom] if geom.geom_type == "Polygon" else [g for g in getattr(geom, "geoms", []) if g.geom_type == "Polygon"]
+    parts = [p for p in parts if p.area >= min_part_m2]
+    if not parts:
+        return None
+    return parts[0] if len(parts) == 1 else MultiPolygon(parts)
+
+
+def largest_polygon(geom: BaseGeometry | None) -> Polygon | None:
+    """The biggest part, for drawing a label or a single outline."""
     if geom is None:
         return None
     if geom.geom_type == "Polygon":
         return geom
     parts = [g for g in getattr(geom, "geoms", []) if g.geom_type == "Polygon"]
     return max(parts, key=lambda g: g.area) if parts else None
+
+
+_SI_PREFIX = {None: 1.0, "MILLI": 1e-3, "CENTI": 1e-2, "DECI": 1e-1, "KILO": 1e3}
+
+
+def _unit_factor(unit, default: float) -> float:
+    """Factor to SI base units for an explicit IfcNamedUnit; the project default if none."""
+    if unit is None:
+        return default
+    if unit.is_a("IfcSIUnit"):
+        return _SI_PREFIX.get(unit.Prefix, 1.0)
+    if unit.is_a("IfcConversionBasedUnit"):
+        factor = unit.ConversionFactor
+        return float(factor.ValueComponent.wrappedValue) * _unit_factor(factor.UnitComponent, 1.0)
+    return default
+
+
+def _quantity(el, qto_name: str, names: tuple[str, ...], default_factor: float) -> tuple[float, str] | None:
+    """A length or area quantity in SI units, honouring the quantity's own Unit when it has one."""
+    for rel in getattr(el, "IsDefinedBy", None) or []:
+        if not rel.is_a("IfcRelDefinesByProperties"):
+            continue
+        qto = rel.RelatingPropertyDefinition
+        if not qto.is_a("IfcElementQuantity") or qto.Name != qto_name:
+            continue
+        for name in names:
+            for q in qto.Quantities:
+                if q.Name == name and q.is_a() in ("IfcQuantityLength", "IfcQuantityArea"):
+                    value = q[3]  # LengthValue / AreaValue
+                    if value:
+                        return float(value) * _unit_factor(q.Unit, default_factor), f"{qto_name}.{name}"
+    return None
 
 
 def _door_span(footprint: BaseGeometry | None):
@@ -145,9 +191,9 @@ def _door_span(footprint: BaseGeometry | None):
 def _door_width_mm(door, scale_to_m: float) -> tuple[float | None, str | None]:
     if getattr(door, "OverallWidth", None):
         return float(door.OverallWidth) * scale_to_m * 1000, "OverallWidth"
-    qto = uel.get_pset(door, "Qto_DoorBaseQuantities")
-    if qto and qto.get("Width"):
-        return float(qto["Width"]) * scale_to_m * 1000, "Qto_DoorBaseQuantities.Width"
+    q = _quantity(door, "Qto_DoorBaseQuantities", ("Width",), scale_to_m)
+    if q:
+        return q[0] * 1000, q[1]
     return None, None
 
 
@@ -210,9 +256,15 @@ def load_model(path: str | Path) -> BuildingModel:
         except RuntimeError:  # type not in this schema
             counts[t] = 0
 
-    storeys = {s.GlobalId: Storey(s.GlobalId, s.Name,
-                                  float(s.Elevation) * scale if s.Elevation is not None else None)
-               for s in model.by_type("IfcBuildingStorey")}
+    area_scale = uunit.calculate_unit_scale(model, "AREAUNIT")
+
+    def world_z(s) -> float | None:
+        """Storey floor height in the same world frame as the geometry (Elevation alone can be relative)."""
+        if s.ObjectPlacement is not None:
+            return float(ifcopenshell.util.placement.get_local_placement(s.ObjectPlacement)[2][3]) * scale
+        return float(s.Elevation) * scale if s.Elevation is not None else None
+
+    storeys = {s.GlobalId: Storey(s.GlobalId, s.Name, world_z(s)) for s in model.by_type("IfcBuildingStorey")}
     if not storeys:
         warnings.append("The model has no IfcBuildingStorey; all elements are placed on one unnamed storey.")
         storeys["__none__"] = Storey("__none__", None, None)
@@ -224,15 +276,29 @@ def load_model(path: str | Path) -> BuildingModel:
     def plan(el) -> BaseGeometry | None:
         return meshes.get(el.id(), (None, 0.0, 0.0))[0]
 
+    unassigned: list[str] = []
+
     def storey_for(el) -> Storey:
         s = _storey_of(el)
-        return storeys.get(s.GlobalId) if s is not None and s.GlobalId in storeys else next(iter(storeys.values()))
+        if s is not None and s.GlobalId in storeys:
+            return storeys[s.GlobalId]
+        if len(storeys) == 1:
+            return next(iter(storeys.values()))
+        # Never guess a storey: an upper-floor door placed on the ground floor could become its exit.
+        unassigned.append(f"{el.is_a()} {el.Name or el.GlobalId}")
+        return storeys.setdefault("__unassigned__", Storey("__unassigned__", "Not assigned to a storey", None))
 
     for sp in spaces:
         st = storey_for(sp)
         external = (uel.get_pset(sp, "Pset_SpaceCommon") or {}).get("IsExternal") is True
+        fp = _polygonal(plan(sp))
+        if fp is not None:
+            area, src = fp.area, "geometry"
+        else:
+            q = _quantity(sp, "Qto_SpaceBaseQuantities", ("NetFloorArea", "GrossFloorArea"), area_scale)
+            area, src = (q[0], q[1]) if q else (None, None)
         st.spaces.append(Space(sp.GlobalId, sp.Name, getattr(sp, "LongName", None), st.global_id,
-                               _largest_polygon(plan(sp)), external))
+                               fp, external, area, src))
     for w in walls:
         st = storey_for(w)
         fp, z0, z1 = meshes.get(w.id(), (None, None, None))
@@ -249,6 +315,9 @@ def load_model(path: str | Path) -> BuildingModel:
                              geom_w * 1000 if geom_w else None, reason is not None, reason,
                              _fire_rating(d), _host_wall_external(d)))
 
+    if unassigned:
+        warnings.append(f"{len(unassigned)} elements are not in any storey and were checked separately: "
+                        + ", ".join(unassigned[:5]) + ("..." if len(unassigned) > 5 else ""))
     project = (model.by_type("IfcProject") or [None])[0]
     return BuildingModel(path.name, model.schema, getattr(project, "Name", None),
                          [s for s in storeys.values() if s.spaces or s.doors or s.walls],

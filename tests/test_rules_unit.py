@@ -24,7 +24,7 @@ def door(gid, width, exit_=False, centre=(0.0, 0.0), axis="x"):
 def model_with(doors, area_m2=900.0):
     """One storey whose spaces total area_m2 (900 m2 / 9 = 100 occupants -> 850 mm band)."""
     side = area_m2 ** 0.5
-    spaces = [Space("SP", "SP", None, "S1", box(0, 0, side, side))] if area_m2 else []
+    spaces = [Space("SP", "SP", None, "S1", box(0, 0, side, side), area_m2=area_m2)] if area_m2 else []
     return BuildingModel("t.ifc", "IFC4", None, [Storey("S1", "L1", 0.0, spaces=spaces, doors=doors)], {}, [])
 
 
@@ -79,7 +79,7 @@ def two_rooms(exit_width=1.0):
     inner = Door("D1", "D1", "S1", (10, 3), [(10, 2.55), (10, 3.45)], 0.2, 900, "OverallWidth", 900, False, None)
     exit_ = Door("E1", "E1", "S1", (20, 3), [(20, 3 - exit_width / 2), (20, 3 + exit_width / 2)], 0.2,
                  exit_width * 1000, "OverallWidth", exit_width * 1000, True, "Pset_DoorCommon.FireExit")
-    spaces = [Space("A", "A", "Room A", "S1", a), Space("B", "B", "Room B", "S1", b)]
+    spaces = [Space("A", "A", "Room A", "S1", a, area_m2=a.area), Space("B", "B", "Room B", "S1", b, area_m2=b.area)]
     return Storey("S1", "L1", 0.0, spaces=spaces, doors=[inner, exit_], walls=walls)
 
 

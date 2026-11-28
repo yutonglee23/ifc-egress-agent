@@ -16,7 +16,7 @@ import numpy as np
 
 from egress import __version__
 from egress.findings import SEVERITY_ORDER, worst
-from egress.ifc_loader import BuildingModel, load_model
+from egress.ifc_loader import BuildingModel, largest_polygon, load_model
 from egress.rules import door_width, travel_distance
 from egress.ruleset import load_ruleset, params
 
@@ -43,7 +43,9 @@ def _field_json(res: travel_distance.StoreyResult) -> dict[str, Any] | None:
     step = int(np.ceil(np.sqrt(dist.size / MAX_FIELD_CELLS))) if dist.size > MAX_FIELD_CELLS else 1
     sub = dist[::step, ::step]
     values = [[None if np.isnan(v) else round(float(v), 1) for v in row] for row in sub]
-    return {"origin": [round(g.origin[0], 3), round(g.origin[1], 3)], "cell_size": g.cell * step,
+    # Every step-th cell is kept; shift the origin so the contract's cell-centre formula lands on those cells.
+    shift = 0.5 * g.cell * (1 - step)
+    return {"origin": [round(g.origin[0] + shift, 3), round(g.origin[1] + shift, 3)], "cell_size": g.cell * step,
             "rows": sub.shape[0], "cols": sub.shape[1],
             "max_value": None if np.all(np.isnan(dist)) else round(float(np.nanmax(dist)), 1), "values": values}
 
@@ -63,11 +65,16 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
         for s in st.spaces:
             if s.footprint is None:
                 continue
-            note = (res.skipped or {}).get(s.global_id)
-            spaces.append({"id": s.global_id, "name": s.name, "long_name": s.long_name, "polygon": _ring(s.footprint),
-                           "area_m2": round(s.footprint.area, 2), "max_travel_m": res.max_travel.get(s.global_id),
-                           "status": worst(by_element.get(s.global_id, [])),
-                           "checked": note is None, "note": f"Not checked: {note}" if note else None})
+            skipped, unmeasured = res.skipped.get(s.global_id), res.unmeasured.get(s.global_id)
+            status = worst(by_element.get(s.global_id, []))
+            if unmeasured and status == "pass":
+                status = "data_issue"  # never let "nothing was measured" read as a pass
+            note = f"Not checked: {skipped}" if skipped else f"Not measured: {unmeasured}" if unmeasured else None
+            spaces.append({"id": s.global_id, "name": s.name, "long_name": s.long_name,
+                           "polygon": _ring(largest_polygon(s.footprint)),
+                           "area_m2": round(s.area_m2, 2) if s.area_m2 else None,
+                           "max_travel_m": res.max_travel.get(s.global_id),
+                           "status": status, "checked": note is None, "note": note})
         doors = [{"id": d.global_id, "name": d.name, "position": [round(v, 3) for v in d.position],
                   "line": [[round(x, 3), round(y, 3)] for x, y in d.line] if d.line else None,
                   "width_mm": None if d.width_mm is None else round(d.width_mm, 1),
@@ -128,7 +135,8 @@ def main(argv: list[str] | None = None) -> int:
     for f in results["findings"]:
         if f["severity"] != "pass":
             print(f"  [{f['severity']:>10}] {f['rule_id']:<15} {f['message']}")
-    return 1 if s["fail"] else 0
+    # 0 = checked and passed, 1 = something fails, 2 = no fails but the check is incomplete (data issues)
+    return 1 if s["fail"] else 2 if s["data_issue"] else 0
 
 
 if __name__ == "__main__":

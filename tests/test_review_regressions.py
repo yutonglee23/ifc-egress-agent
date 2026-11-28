@@ -1,0 +1,141 @@
+"""Regression tests for the false passes and unsafe edits found in the independent review (prompts/codex/R1_review.md)."""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import ifcopenshell
+import ifcopenshell.api.pset
+import ifcopenshell.util.element as ue
+import pytest
+from shapely.geometry import LineString, box
+
+from egress import mcp_server as m
+from egress.ifc_loader import BuildingModel, Door, Space, Storey, Wall
+from egress.report import build_results, check_file
+from egress.rules import door_width, travel_distance
+from egress.ruleset import load_ruleset
+
+ROOT = Path(__file__).resolve().parent.parent
+TD = {"max_deadend_m": 18, "max_travel_two_or_more_exits_m": 36, "warning_ratio": 0.9,
+      "grid_cell_m": 0.25, "max_grid_cells": 250000, "nominal_door_width_mm": 800, "space_gap_tolerance_m": 0.3}
+
+
+def wall(i, a, b):
+    return Wall(f"W{i}", None, "S1", LineString([a, b]).buffer(0.1))
+
+
+def door(gid, centre, axis, exit_=False, width=900):
+    x, y = centre
+    h = width / 2000
+    line = [(x - h, y), (x + h, y)] if axis == "x" else [(x, y - h), (x, y + h)]
+    return Door(gid, gid, "S1", centre, line, 0.2, width, "OverallWidth", width, exit_, "FireExit" if exit_ else None)
+
+
+def sev(findings, gid):
+    return next(f["severity"] for f in findings if f["element"]["global_id"] == gid)
+
+
+def box_room(gid, name, x0, y0, x1, y1):
+    g = box(x0, y0, x1, y1)
+    return Space(gid, gid, name, "S1", g, area_m2=g.area)
+
+
+def test_partly_reachable_space_fails():
+    """One IfcSpace split by a full wall; only its left half has a door to the exit."""
+    room = box_room("R", "Split room", 0.1, 0.1, 19.9, 5.9)
+    walls = [wall(0, (0, 0), (20, 0)), wall(1, (0, 6), (20, 6)), wall(2, (0, 0), (0, 6)),
+             wall(3, (20, 0), (20, 6)), wall(4, (10, 0), (10, 6))]
+    st = Storey("S1", "L1", 0.0, spaces=[room], doors=[door("E", (0, 3), "y", exit_=True)], walls=walls)
+    res = travel_distance.check_storey(st, TD)
+    f = next(f for f in res.findings if f["element"]["global_id"] == "R")
+    assert f["severity"] == "fail" and "no walking route" in f["message"]
+
+
+def test_exit_outside_the_walkable_area_does_not_relax_the_limit():
+    room = box_room("R", "Long room", 0.1, 0.1, 21.9, 5.9)
+    walls = [wall(0, (0, 0), (22, 0)), wall(1, (0, 6), (22, 6)), wall(2, (0, 0), (0, 6)), wall(3, (22, 0), (22, 6))]
+    stray = door("STRAY", (60, 60), "x", exit_=True)  # marked as an exit but nowhere near a space
+    st = Storey("S1", "L1", 0.0, spaces=[room], doors=[door("E", (0, 3), "y", exit_=True), stray], walls=walls)
+    res = travel_distance.check_storey(st, TD)
+    f = next(f for f in res.findings if f["element"]["global_id"] == "R")
+    assert f["required"]["value"] == 18 and f["severity"] == "fail"  # ~22 m, single real exit
+    assert sev(res.findings, "STRAY") == "data_issue"
+
+
+def test_routes_do_not_pass_through_lift_shafts():
+    a, lift, b = box_room("A", "Room A", 0.1, 0.1, 4.9, 4.9), box_room("L", "Lift", 5.1, 0.1, 6.9, 4.9), box_room("B", "Room B", 7.1, 0.1, 11.9, 4.9)
+    walls = [wall(0, (0, 0), (12, 0)), wall(1, (0, 5), (12, 5)), wall(2, (0, 0), (0, 5)), wall(3, (12, 0), (12, 5)),
+             wall(4, (5, 0), (5, 5)), wall(5, (7, 0), (7, 5))]
+    doors = [door("E", (0, 2.5), "y", exit_=True), door("D1", (5, 2.5), "y"), door("D2", (7, 2.5), "y")]
+    res = travel_distance.check_storey(Storey("S1", "L1", 0.0, spaces=[a, lift, b], doors=doors, walls=walls), TD)
+    assert sev(res.findings, "B") == "fail"  # B's only way out is through the shaft
+    assert "L" in res.skipped
+
+
+def test_door_without_geometry_does_not_open_walls():
+    a, b = box_room("A", "Room A", 0.1, 0.1, 4.9, 4.9), box_room("B", "Room B", 5.1, 0.1, 9.9, 4.9)
+    walls = [wall(0, (0, 0), (10, 0)), wall(1, (0, 5), (10, 5)), wall(2, (0, 0), (0, 5)), wall(3, (10, 0), (10, 5)), wall(4, (5, 0), (5, 5))]
+    ghost = Door("G", "G", "S1", (5, 2.5), None, None, 900, "OverallWidth", None, False, None)
+    st = Storey("S1", "L1", 0.0, spaces=[a, b], doors=[door("E", (0, 2.5), "y", exit_=True), ghost], walls=walls)
+    res = travel_distance.check_storey(st, TD)
+    assert sev(res.findings, "B") == "fail" and sev(res.findings, "G") == "data_issue"
+
+
+def test_unknown_space_area_blocks_a_pass_but_not_a_fail():
+    known = box_room("K", "Known", 0, 0, 15, 12)  # 180 m2 -> 20 people -> 750 mm
+    unknown = Space("U", "U", "No geometry", "S1", None)  # its area might push the band up
+    p = load_ruleset()["rules"][0]["parameters"]
+    for width, expected in ((800, "data_issue"), (700, "fail")):
+        st = Storey("S1", "L1", 0.0, spaces=[known, unknown], doors=[door("E", (0, 6), "y", exit_=True, width=width)])
+        out = door_width.check(BuildingModel("t", "IFC4", None, [st], {}, []), p)
+        assert sev(out, "E") == expected
+
+
+def test_unmeasured_spaces_are_not_reported_as_passing():
+    st = Storey("S1", "L1", 0.0, spaces=[box_room("R", "Room", 0, 0, 5, 5)], doors=[door("D", (5, 2.5), "y")])
+    res = build_results(BuildingModel("t", "IFC4", None, [st], {}, []), load_ruleset())
+    (space,) = res["storeys"][0]["spaces"]
+    assert space["checked"] is False and space["status"] == "data_issue" and "no exit" in space["note"]
+
+
+@pytest.fixture()
+def office(tmp_path) -> Path:
+    src = ROOT / "samples" / "synthetic" / "office_l1.json"
+    shutil.copy(src, tmp_path / src.name)
+    subprocess.run([sys.executable, str(ROOT / "tools" / "make_test_ifc.py"), str(tmp_path / src.name)], check=True)
+    return tmp_path / "office_l1.ifc"
+
+
+def test_results_do_not_change_when_the_building_is_moved_up(office, tmp_path):
+    model = ifcopenshell.open(str(office))
+    loc = model.by_type("IfcBuilding")[0].ObjectPlacement.RelativePlacement.Location
+    loc.Coordinates = (0.0, 0.0, 100.0)
+    moved = tmp_path / "moved.ifc"
+    model.write(str(moved))
+    dist = lambda r: {f["element"]["name"]: f["measured"]["value"] for f in r["findings"] if f["rule_id"] == "travel_distance"}
+    assert dist(check_file(moved)) == dist(check_file(office))
+
+
+def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path):
+    model = ifcopenshell.open(str(office))
+    d1, d2 = [d for d in model.by_type("IfcDoor") if d.Name in ("D01", "D02")]
+    shared = ue.get_pset(d1, "Pset_DoorCommon", should_inherit=False)
+    pset = model.by_id(shared["id"])
+    for rel in list(d2.IsDefinedBy):  # make D02 use D01's Pset_DoorCommon
+        if rel.is_a("IfcRelDefinesByProperties") and rel.RelatingPropertyDefinition.Name == "Pset_DoorCommon":
+            model.remove(rel)
+    ifcopenshell.api.pset.assign_pset(model, products=[d2], pset=pset)
+    path = tmp_path / "shared.ifc"
+    model.write(str(path))
+
+    m.check_model(str(path))
+    prop = m.propose_fix(str(path), d1.GlobalId, "Pset_DoorCommon.FireExit", "true", "test")
+    first = m.apply_fixes(str(path), [prop["id"]], confirm=True)
+    out = ifcopenshell.open(first["output_path"])
+    assert ue.get_pset(out.by_guid(d1.GlobalId), "Pset_DoorCommon")["FireExit"] is True
+    assert ue.get_pset(out.by_guid(d2.GlobalId), "Pset_DoorCommon")["FireExit"] is False
+
+    second = m.apply_fixes(str(path), [prop["id"]], confirm=True)
+    assert second["output_path"] != first["output_path"]  # an earlier output is never replaced

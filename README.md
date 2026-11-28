@@ -27,10 +27,10 @@ uv run python tools/fetch_samples.py          # optional: three open IFC models 
 # Web page: upload an .ifc or pick a sample
 uv run uvicorn web.app:app --port 8000        # open http://localhost:8000
 
-# Command line (exit code 1 when anything fails, so it can gate CI)
+# Command line: exit code 0 = all checked and passing, 1 = something fails, 2 = no fails but incomplete (data issues)
 uv run python -m egress.report samples/synthetic/dead_end_l1.ifc -o results.json
 
-uv run pytest                                  # 23 tests
+uv run pytest                                  # 32 tests, also run by CI on Linux and Windows
 ```
 
 **With an AI agent.** Open the repo in Claude Code. `.mcp.json` registers the `ifc-egress` MCP server and `.claude/skills/egress-review` tells the agent how to use it. Then ask, for example: *"Review the egress in data/raw/tuwien_custom/CustomTestModel-EscapeRouteAnalysis-ZDB-v2.ifc."* The checker finds no marked exits; the agent proposes the likely ones with its evidence ("opens into the stair, fire rated EI2 30"), waits for your yes, writes a copy of the model and re-checks it. Any MCP client works: `uv run python -m egress.mcp_server` (stdio).
@@ -65,23 +65,37 @@ The synthetic models passed early. The three open models (KIT FZK-Haus, the buil
 | The Duplex stairs looked unreachable | Walls modelled from 2.61 m upward (the enclosure of the stair above) are assigned to the ground floor | A wall blocks only if its body occupies 0.5–1.5 m above the floor. |
 | Spaces with no wall between them stayed disconnected | Space boundaries leave small gaps | A 0.3 m morphological closing joins gaps that hold no wall. |
 | Lift shafts and balconies "failed" | They are not part of an exit route (the code excludes lifts) | They are skipped and shown as *not checked*, never as passing. |
-| The MCP server crashed on the first proposal | An IfcOpenShell file object was garbage-collected while one of its entities was still in use | Files are kept open per path; a regression test covers the loop. |
+| The MCP server crashed on the first proposal | An IfcOpenShell file object was garbage-collected while one of its entities was still in use | Files are kept open per path (and re-opened when the file changes); a regression test covers the loop. |
+
+An independent review by a second model ([`prompts/codex/R1_review.md`](prompts/codex/R1_review.md)) then reproduced cases where the checker passed something it should not. Each now has a test in `tests/test_review_regressions.py`:
+
+| False pass or unsafe edit | Fix |
+|---|---|
+| A room cut in two by a wall passed on the reachable half | Unreachable parts of a space make it fail; spaces keep all their parts |
+| A marked exit outside every room still raised the limit from 18 to 36 m | Only exits that connect to the walkable area count, per connected area; others are data issues |
+| Routes went through a lift shaft; a door with no geometry punched a hole in a nearby wall | Shafts are removed from the walkable area; walls only open for doors with a body |
+| Moving the whole building up 100 m changed the distances | Storey heights come from the storey's world placement, the same frame as the wall geometry |
+| With some spaces' area unknown, the occupant band was too low and a door passed | The capacity is then a lower bound: fails stand, passes become data issues; areas fall back to `Qto_SpaceBaseQuantities` |
+| A storey with no exits showed its rooms as checked and passing | Unmeasured rooms are `checked: false` with a reason; the CLI returns 2 |
+| Editing `FireExit` on one door changed another door that shared the property set; a second run replaced the first output | The edited door gets its own copy of the set; outputs never replace an existing file; proposals are bound to the file version |
 
 ## Design decisions
 
 - **Code decides, the model explains.** Compliance results must be reproducible, so pass/fail comes from deterministic code. The language model reads the code document to locate clauses, explains findings in plain words and prepares data fixes, and a person approves each fix.
-- **Rules are data.** Thresholds, citations and assumptions live in `rules.yaml`. Another jurisdiction or use class means another YAML file, not new code.
+- **Thresholds are data.** Values, citations and assumptions live in `rules.yaml`, so a different use classification or a revised code edition is a YAML change. Measuring something new (a different endpoint, occupancy per space type) still needs code.
 - **Data quality before compliance.** A missing door width or an unmarked exit is reported as its own category, together with the evidence needed to fix it (e.g. the width measured from the door's geometry). Silently assuming something would produce a confident wrong answer.
-- **Measure like the code.** The distance runs to the exit door's *centre* (Part A definition). The limit depends on how many exits the storey has (B11.2 vs B11.3). The required door width follows occupant capacity (Table B2), not one fixed number.
-- **Say where it is weak.** The shortest path hugs corners, while the code measures along the route centreline, so anything above 90% of the limit is a warning. A door exactly at the minimum is also a warning, because the code measures clear width between the frame members.
-- **Safe edits only.** The agent can change three properties (`OverallWidth`, `Pset_DoorCommon.FireExit`, `IsExternal`), only after showing a proposal and receiving an explicit confirmation, and it always writes to a new file. Design changes such as adding an exit or moving a door are described for the architect, not automated.
-- **16-direction grid.** On an 8-direction grid a diagonal route can come out up to about 8% too long; adding the knight moves cuts that to about 2–3%, with no corner cutting. scikit-image's `MCP_Geometric` allows only 8 directions, so it was replaced with a small Dijkstra on `scipy.sparse.csgraph`.
+- **Measure like the code, as far as a grid can.** The search ends at the exit door's *centre* (Part A definition; within ¾ of a grid cell). The limit depends on how many exits serve the area (B11.2 vs B11.3). The required door width follows occupant capacity (Table B2), not one fixed number.
+- **Say where it is weak.** The shortest path hugs corners, while the code measures along the route centreline, so anything above 90% of the limit is a warning. That margin is a screening choice, not a proven bound. A door exactly at the minimum is also a warning, because the code measures clear width between the frame members.
+- **Safe edits only.** The server allows three properties (`OverallWidth`, `Pset_DoorCommon.FireExit`, `IsExternal`), writes nothing without `confirm=true`, and always writes a new file. The server cannot tell who set that flag, so the other half of the guarantee is the skill's workflow: show the proposals as a table and wait for the user's yes. Design changes such as adding an exit or moving a door are described for the architect, not automated.
+- **16-direction grid.** On an 8-direction grid a diagonal route can come out up to about 8% too long; adding the knight moves cuts that error to about 2–3%, with no corner cutting. Rasterising rooms, walls and openings adds its own error of about one cell. scikit-image's `MCP_Geometric` allows only 8 directions, so it was replaced with a small Dijkstra on `scipy.sparse.csgraph`.
 - **Runs without a key.** Reviewers can clone and run the page and the tests offline. The agent layer is optional and works with any MCP client.
 
 ## Limitations
 
-- Each storey is checked on its own. Vertical escape, the number of exits and their total width (the rest of Table B2), and the 18 m deadend limit inside multi-exit storeys are not checked.
-- One occupancy factor applies to the whole building (offices, 9 m²/person), and circulation area is included, which errs on the strict side.
+- Each storey is checked on its own. Vertical escape, the number of exits and their total width (the rest of Table B2), exit-route widths (B8.1), and the 18 m deadend limit inside multi-exit storeys (B11.2 with the 30° rule of B11.7) are not checked. On a multi-exit storey a pass means "within 36 m overall" only.
+- Every marked exit door is checked against the exit-door column of Table B2 with its storey's occupant capacity. One occupancy factor applies to the whole building (offices, 9 m²/person; Table B1 lists other factors for rooms such as conference rooms), and circulation area is included, which errs on the strict side.
+- `OverallWidth` is the opening's overall size, not the clear width between the frame members, so a pass outside the warning band can still be optimistic. The 600 mm per leaf of double doors (B13.4) is not checked.
+- `IsExternal` counts a door as an exit, but an external door can lead to a balcony with no onward route. The agent shows each exit's reason so a person can catch this.
 - Furniture and fixed obstructions are not modelled.
 - Spaces without geometry are reported as data issues, not checked.
 

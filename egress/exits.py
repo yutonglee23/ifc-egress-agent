@@ -21,6 +21,11 @@ OUTDOOR_WORDS = re.compile(r"balcon|balkon|terrace|terrasse|loggia|露台|阳台
 PROBE = 0.6  # metres beyond the door face where we look for a space on each side
 
 
+def is_shaft(space: Space) -> bool:
+    """Lift shafts are never part of a walking route."""
+    return bool(LIFT_WORDS.search(f"{space.name or ''} {space.long_name or ''}"))
+
+
 def skip_reason(space: Space) -> str | None:
     """Spaces the travel-distance rule does not apply to, and why."""
     text = f"{space.name or ''} {space.long_name or ''}"
@@ -34,7 +39,7 @@ def skip_reason(space: Space) -> str | None:
 
 
 def _space_at(spaces: list[Space], p: Point) -> Space | None:
-    return next((s for s in spaces if s.footprint is not None and s.footprint.contains(p)), None)
+    return next((s for s in spaces if s.footprint is not None and s.footprint.covers(p)), None)
 
 
 def _sides(d: Door) -> tuple[Point, Point] | None:

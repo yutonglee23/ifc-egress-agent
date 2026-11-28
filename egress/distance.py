@@ -13,7 +13,7 @@ from math import hypot
 
 import numpy as np
 from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.csgraph import connected_components, dijkstra
 
 # Half of the 16-neighbourhood; the graph is undirected, so the other half is implied.
 _OFFSETS = [(0, 1), (1, -1), (1, 0), (1, 1), (1, -2), (1, 2), (2, -1), (2, 1)]
@@ -39,6 +39,7 @@ class DistanceField:
     predecessors: np.ndarray  # flat index of the previous node per node, -9999 at sources
     index: np.ndarray  # (rows, cols) node index, -1 where not walkable
     cells: np.ndarray  # (n, 2) row/col for each node
+    component: np.ndarray  # (rows, cols) connected-area label, -1 where not walkable
 
     def path_to_source(self, r: int, c: int) -> list[tuple[int, int]]:
         """Cells from (r, c) back to its nearest source, inclusive."""
@@ -80,14 +81,18 @@ def geodesic_distance(walkable: np.ndarray, sources: np.ndarray, cell_size: floa
     graph = coo_matrix(
         (np.concatenate(weights), (np.concatenate(src_rows), np.concatenate(dst_rows))), shape=(n, n)
     ).tocsr()
+    component = np.full(walkable.shape, -1, dtype=np.int64)
+    if n:
+        _, labels = connected_components(graph, directed=False)
+        component[cells[:, 0], cells[:, 1]] = labels
     source_nodes = index[sources]
     if len(source_nodes) == 0:
         dist = np.full(walkable.shape, np.nan)
-        return DistanceField(dist, np.full(n, -9999), index, cells)
+        return DistanceField(dist, np.full(n, -9999), index, cells, component)
 
     d, pred, _ = dijkstra(graph, directed=False, indices=source_nodes,
                           return_predecessors=True, min_only=True)
     dist = np.full(walkable.shape, np.nan)
     finite = np.isfinite(d)
     dist[cells[finite, 0], cells[finite, 1]] = d[finite]
-    return DistanceField(dist, pred, index, cells)
+    return DistanceField(dist, pred, index, cells, component)

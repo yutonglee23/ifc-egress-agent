@@ -23,6 +23,7 @@ import ifcopenshell.util.unit as uunit
 from mcp.server.mcpserver import MCPServer
 
 from egress.exits import candidates as exit_candidates
+from egress.ifc_edit import free_path, own_pset
 from egress.ifc_loader import load_model
 from egress.report import build_results
 from egress.ruleset import load_ruleset
@@ -55,15 +56,23 @@ def _key(path: str) -> str:
     return str(p)
 
 
-_files: dict[str, ifcopenshell.file] = {}
+_files: dict[str, tuple[float, ifcopenshell.file]] = {}
+
+
+def _version(key: str) -> float:
+    return Path(key).stat().st_mtime
 
 
 def _ifc(key: str) -> ifcopenshell.file:
-    """Open once and keep a reference: an entity whose file object is garbage-collected
-    points at freed memory, and touching it crashes the process."""
-    if key not in _files:
-        _files[key] = ifcopenshell.open(key)
-    return _files[key]
+    """Open the current version and keep a reference: an entity whose file object is
+    garbage-collected points at freed memory, and touching it crashes the process.
+    Re-opens when the file on disk changes (e.g. re-exported from the authoring tool)."""
+    cached = _files.get(key)
+    if cached is None or cached[0] != _version(key):
+        _files[key] = (_version(key), ifcopenshell.open(key))
+    return _files[key][1]
+
+
 
 
 def _run(path: str) -> dict[str, Any]:
@@ -155,15 +164,17 @@ def propose_fix(path: str, global_id: str, property: str, value: str, reason: st
         new = float(value)
         if not 500 <= new <= 3000:
             raise ValueError("A door width must be between 500 and 3000 mm.")
-        current = el.OverallWidth
+        scale_mm = uunit.calculate_unit_scale(_ifc(key)) * 1000
+        current = round(el.OverallWidth * scale_mm, 1) if el.OverallWidth else None  # shown in mm, like `new`
     else:
         new = str(value).strip().lower() in ("true", "1", "yes")
         pset_name, prop = property.split(".")
         current = (uel.get_pset(el, pset_name) or {}).get(prop)
     pid = f"P{next(_ids):03d}"
-    _proposals[pid] = {"id": pid, "path": key, "global_id": global_id, "element": el.Name, "property": property,
+    _proposals[pid] = {"id": pid, "path": key, "version": _version(key), "global_id": global_id, "element": el.Name,
+                       "property": property, "unit": "mm" if kind == "length_mm" else None,
                        "current": current, "new": new, "reason": reason}
-    return _proposals[pid]
+    return {k: v for k, v in _proposals[pid].items() if k != "version"}
 
 
 @server.tool()
@@ -179,10 +190,13 @@ def apply_fixes(path: str, proposal_ids: list[str], confirm: bool = False, outpu
         raise ValueError("No matching proposals for this model.")
     if not confirm:
         return {"written": False, "message": "Not written. Show these changes to the user and ask for confirmation.",
-                "proposals": chosen}
+                "proposals": [{k: v for k, v in p.items() if k != "version"} for p in chosen]}
+    if any(p["version"] != _version(key) for p in chosen):
+        raise ValueError("The model file changed after these proposals were made; run check_model and propose again.")
     out = Path(output_path).expanduser().resolve() if output_path else Path(key).with_suffix(".fixed.ifc")
     if str(out) == key:
         raise ValueError("Refusing to overwrite the original model; choose a different output_path.")
+    out = free_path(out)  # never replace an earlier output either
 
     model = ifcopenshell.open(key)
     to_model_units = 1 / (uunit.calculate_unit_scale(model) * 1000)  # mm -> model length unit
@@ -192,15 +206,13 @@ def apply_fixes(path: str, proposal_ids: list[str], confirm: bool = False, outpu
             ifcopenshell.api.attribute.edit_attributes(model, product=el, attributes={"OverallWidth": p["new"] * to_model_units})
         else:
             pset_name, prop = p["property"].split(".")
-            pset = next((d for d in el.IsDefinedBy if d.is_a("IfcRelDefinesByProperties")
-                         and d.RelatingPropertyDefinition.Name == pset_name), None)
-            pset = pset.RelatingPropertyDefinition if pset else ifcopenshell.api.pset.add_pset(model, product=el, name=pset_name)
-            ifcopenshell.api.pset.edit_pset(model, pset=pset, properties={prop: p["new"]})
+            ifcopenshell.api.pset.edit_pset(model, pset=own_pset(model, el, pset_name), properties={prop: p["new"]})
     model.write(str(out))
 
     before = _results.get(key) or _run(key)
     after = _run(str(out))
-    return {"written": True, "output_path": str(out), "applied": chosen,
+    applied = [{k: v for k, v in p.items() if k != "version"} for p in chosen]
+    return {"written": True, "output_path": str(out), "applied": applied,
             "before": before["summary"]["by_severity"], "after": after["summary"]["by_severity"],
             "remaining_issues": _summary(after)["issues"]}
 

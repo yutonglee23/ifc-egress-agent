@@ -21,10 +21,12 @@ def _label(d: Door) -> str:
     return d.name or d.global_id
 
 
-def occupant_capacity(storey: Storey, factor_m2: float) -> tuple[int | None, float]:
-    """Persons on a storey from the area of its spaces (rounded up), and that area."""
-    area = sum(s.footprint.area for s in storey.spaces if s.footprint is not None)
-    return (ceil(area / factor_m2) if area > 0 else None), area
+def occupant_capacity(storey: Storey, factor_m2: float) -> tuple[int | None, float, int]:
+    """Persons on a storey from the area of its spaces (rounded up), that area, and how many
+    spaces had no area at all (if any, the capacity is only a lower bound)."""
+    area = sum(s.area_m2 for s in storey.spaces if s.area_m2)
+    missing = sum(1 for s in storey.spaces if not s.area_m2)
+    return (ceil(area / factor_m2) if area > 0 else None), area, missing
 
 
 def required_width(capacity: int, p: dict[str, Any]) -> float | None:
@@ -43,8 +45,9 @@ def check(model: BuildingModel, p: dict[str, Any]) -> list[dict[str, Any]]:
     top = max(hi for _, hi, _ in p["exit_door_min_width_by_capacity"])
     out = []
     for storey in model.storeys:
-        capacity, area = occupant_capacity(storey, float(p["occupancy_factor_m2_per_person"]))
-        basis = (f"{capacity} occupants on {storey.name or 'this storey'} "
+        capacity, area, missing = occupant_capacity(storey, float(p["occupancy_factor_m2_per_person"]))
+        at_least = "at least " if missing else ""
+        basis = (f"{at_least}{capacity} occupants on {storey.name or 'this storey'} "
                  f"({area:.0f} m² ÷ {p['occupancy_factor_m2_per_person']} m²/person)") if capacity else None
         for d in storey.doors:
             common = dict(ifc_type="IfcDoor", global_id=d.global_id, name=d.name, storey_id=storey.global_id,
@@ -84,6 +87,13 @@ def check(model: BuildingModel, p: dict[str, Any]) -> list[dict[str, Any]]:
                 continue
 
             required = (need, "mm", ">=")
+            if missing and w >= need:
+                # With some spaces' area unknown the real band may be higher: a fail stands, a pass cannot be confirmed.
+                out.append(finding(RULE_ID, "data_issue", **common, measured=(w, "mm"), required=required,
+                                   message=(f"Exit door {_label(d)} is {w:.0f} mm wide, enough for {basis}, but {missing} space(s) on this storey "
+                                            "have no area, so the occupant capacity and the required width may be higher."),
+                                   fix_hint="Give those spaces geometry or a NetFloorArea quantity, then re-check."))
+                continue
             if w < need:
                 sev = "fail"
                 msg = f"Exit door {_label(d)} is {w:.0f} mm wide; for {basis} each exit door needs at least {need:.0f} mm."
