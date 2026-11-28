@@ -5,8 +5,8 @@ import lib from "./lib.js";
 
 const {
   boundsOf, connectedExitCount, distanceAt, distanceColor, fieldScale, fitBounds, formatDistanceReading,
-  formatMeasure, geometryPoints, indexResults, locateFinding, modelToScreen, panToBounds, polygonAnchor,
-  rasterRowToCanvas, screenToModel, travelLimits, zoomAt,
+  formatMeasure, geometryPoints, hasPlanGeometry, indexResults, locateFinding, modelToScreen, panToBounds,
+  polygonAnchor, polygonContainsBox, rasterRowToCanvas, screenToModel, spacePolygons, travelLimits, zoomAt,
 } = lib;
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const bundled = read("./sample_results.json");
@@ -156,4 +156,37 @@ test("hover readings mark downsampled distances as approximate", () => {
   assert.equal(formatDistanceReading({ ...field, cell_size: 0.25 }, [0.1, 0.1]), "3.3 m");
   assert.equal(formatDistanceReading(field, [0.6, 0.1]), "—");
   assert.equal(formatDistanceReading(field, null), "—");
+});
+
+test("multi-part room geometry includes separate polygons and retains the legacy fallback", () => {
+  const polygon = [[0, 0], [4, 0], [4, 4], [0, 4]];
+  const separatePart = [[10, 0], [12, 0], [12, 2], [10, 2]];
+  const parts = [polygon, separatePart];
+  assert.deepEqual(spacePolygons({ polygon, parts }), parts);
+  assert.deepEqual(spacePolygons({ polygon }), [polygon]);
+  assert.deepEqual(spacePolygons({ polygon, parts: [] }), [polygon]);
+  assert.deepEqual(boundsOf(spacePolygons({ polygon, parts }).flat()), [0, 0, 12, 4]);
+});
+
+test("empty geometry is equivalent to null when locating a finding on the plan", () => {
+  const location = { storey: { id: "L1" } };
+  for (const geometry of [null, { type: "point", coords: [] }, { type: "path", coords: [] },
+    { type: "polygon", coords: [] }]) {
+    assert.deepEqual(geometryPoints(geometry), []);
+    assert.equal(hasPlanGeometry({ geometry }, location), false);
+    assert.equal(hasPlanGeometry({ geometry }, { ...location, element: { position: [1, 2] } }), true);
+  }
+  const geometry = { type: "path", coords: [[1, 2], [3, 4]] };
+  assert.equal(hasPlanGeometry({ geometry }, location), true);
+  assert.equal(hasPlanGeometry({ geometry }, {}), false);
+});
+
+test("labels fit inside the polygon even near a concave notch or a narrow strip", () => {
+  const room = [[0, 0], [8, 0], [8, 6], [5, 6], [5, 2], [4, 2], [4, 6], [0, 6]];
+  assert.equal(polygonContainsBox(room, [1, 1, 3, 4]), true);
+  assert.equal(polygonContainsBox(room, [3, 1, 6, 3]), false);
+  assert.equal(polygonContainsBox(room, [4.1, 3, 4.9, 5]), false);
+  const balcony = [[0, 0], [8, 0], [8, 1], [0, 1]];
+  assert.equal(polygonContainsBox(balcony, [2, 0.1, 5, 0.9]), true);
+  assert.equal(polygonContainsBox(balcony, [2, -0.1, 5, 1.1]), false);
 });

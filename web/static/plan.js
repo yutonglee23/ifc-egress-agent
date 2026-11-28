@@ -4,7 +4,7 @@ const PlanView = (() => {
   const {
     severity, metres, number, boundsOf, centeredCamera, fitBounds, modelToScreen,
     screenToModel, zoomAt, panToBounds, geometryPoints, formatDistanceReading, rasterRowToCanvas, fieldScale,
-    distanceColor, polygonAnchor,
+    distanceColor, spacePolygons, polygonAnchor, polygonContainsBox,
   } = globalThis.Egress;
   const svgNS = "http://www.w3.org/2000/svg";
   const pointsText = (points) => points.map((point) => point.join(",")).join(" ");
@@ -18,13 +18,13 @@ const PlanView = (() => {
     return node;
   }
 
-  function makeTarget(node, label, id) {
+  function makeTarget(node, label, id, tabIndex = 0) {
     const title = svg("title", {}, node);
     title.textContent = label;
     if (id) {
       node.dataset.finding = id;
       node.setAttribute("role", "button");
-      node.setAttribute("tabindex", "0");
+      node.setAttribute("tabindex", tabIndex);
       node.setAttribute("aria-label", label);
     }
   }
@@ -177,24 +177,35 @@ const PlanView = (() => {
       const name = spaceName(room);
       const distance = room.max_travel_m == null ? "Distance unavailable" : `${metres.format(room.max_travel_m)} m max`;
       const note = unchecked ? room.note || "Not checked" : distance;
-      const polygon = svg("polygon", {
-        points: pointsText(room.polygon), class: `room status-${status}`,
-      }, this.rooms);
-      polygon.dataset.info = `${name} · ${note}`;
-      if (unchecked) polygon.dataset.unchecked = "true";
-      makeTarget(polygon, `${polygon.dataset.info}${finding && !unchecked ? ` · ${severity[finding.severity].label}` : ""}`,
-        unchecked ? null : finding?.id);
+      const value = unchecked ? "Not checked" : room.max_travel_m == null ? "—" : `${metres.format(room.max_travel_m)} m`;
+      const info = `${name} · ${note}`;
+      const target = unchecked ? null : finding;
+      spacePolygons(room).forEach((points, index) => {
+        const polygon = svg("polygon", { points: pointsText(points), class: `room status-${status}` }, this.rooms);
+        polygon.dataset.info = info;
+        if (unchecked) polygon.dataset.unchecked = "true";
+        makeTarget(polygon, target ? `${info} · ${severity[target.severity].label}` : info,
+          target?.id, index === 0 ? 0 : -1);
+        this.addRoomLabel(points, name, value, status);
+      });
+    }
 
-      const bounds = boundsOf(room.polygon);
+    addRoomLabel(polygon, name, value, status) {
       const label = svg("text", { class: "room-label" }, this.labels);
       const labelName = svg("tspan", { x: 0, y: -3 }, label);
       const labelValue = svg("tspan", { x: 0, y: 10, class: `label-value status-${status}` }, label);
-      const value = unchecked ? "Not checked" : room.max_travel_m == null ? "—" : `${metres.format(room.max_travel_m)} m`;
       labelValue.textContent = value;
+      labelName.textContent = name;
+      if (!this.labelFont) {
+        const font = getComputedStyle(label);
+        this.labelFont = `${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
+      }
+      this.ctx.font = this.labelFont;
+      const bounds = boundsOf(polygon);
       this.labelNodes.push({
-        label, labelName, labelValue, name, value, anchor: polygonAnchor(room.polygon, bounds),
-        width: bounds[2] - bounds[0], height: bounds[3] - bounds[1],
-        order: severity[status]?.order ?? 4, area: room.area_m2 ?? 0,
+        label, labelName, labelValue, polygon, anchor: polygonAnchor(polygon, bounds),
+        nameWidth: this.ctx.measureText(name).width, valueWidth: this.ctx.measureText(value).width,
+        order: severity[status]?.order ?? 4, area: (bounds[2] - bounds[0]) * (bounds[3] - bounds[1]),
       });
     }
 
@@ -243,7 +254,7 @@ const PlanView = (() => {
 
     elementPoints() {
       const element = this.selectedElement;
-      if (element?.polygon) return element.polygon;
+      if (element?.polygon) return spacePolygons(element).flat();
       if (element?.position) return [element.position, ...(element.line ?? [])];
       if (element?.bounds) {
         const [minX, minY, maxX, maxY] = element.bounds;
@@ -263,7 +274,9 @@ const PlanView = (() => {
       const { geometry, severity: status } = this.finding;
       const points = geometryPoints(geometry);
       const element = this.selectedElement;
-      if (geometry?.type === "polygon" && points.length >= 3) this.outline(points);
+      if (element?.parts?.length) {
+        for (const part of spacePolygons(element)) this.outline(part);
+      } else if (geometry?.type === "polygon" && points.length) this.outline(points);
       else if (element?.polygon || element?.bounds) this.outline(this.elementPoints());
 
       if (geometry?.type === "path" && points.length >= 2 && this.pathToggle.checked) {
@@ -348,7 +361,7 @@ const PlanView = (() => {
       for (const layer of [this.rooms, this.walls, this.routes, this.selection]) {
         layer.setAttribute("transform", transform);
       }
-      this.hatch.setAttribute("patternTransform", `rotate(45) scale(${1 / camera.scale})`);
+      this.hatch.setAttribute("patternTransform", `rotate(-45) scale(${1 / camera.scale})`);
       this.routes.style.display = this.pathToggle.checked ? "" : "none";
       this.labels.style.display = this.labelToggle.checked ? "" : "none";
       for (const { dot, radius } of this.selectionDots ?? []) dot.setAttribute("r", radius / camera.scale);
@@ -372,25 +385,29 @@ const PlanView = (() => {
     drawLabels() {
       const occupied = [];
       for (const entry of this.labelNodes) {
-        const { label, labelName, labelValue, anchor, name, value, width, height } = entry;
+        const { label, labelName, labelValue, polygon, anchor, nameWidth, valueWidth } = entry;
         const [x, y] = modelToScreen(this.camera, anchor);
-        const roomWidth = width * this.camera.scale;
-        const roomHeight = height * this.camera.scale;
-        const maxChars = Math.floor((roomWidth - 8) / 6);
-        const twoLines = roomHeight >= 29 && maxChars >= 6;
-        const title = name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name;
-        const halfWidth = Math.max(twoLines ? title.length : 0, value.length) * 3 + 4;
-        const halfHeight = twoLines ? 14 : 8;
-        const box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight };
-        const visible = roomWidth >= value.length * 6 + 6 && roomHeight >= 16 &&
-          box.left >= 0 && box.right <= this.width && box.top >= 0 && box.bottom <= this.height &&
-          !occupied.some((other) => overlaps(box, other));
-        label.style.display = visible ? "" : "none";
-        if (!visible) continue;
-        occupied.push(box);
-        label.setAttribute("transform", `translate(${x} ${y})`);
-        labelName.textContent = twoLines ? title : "";
-        labelValue.setAttribute("y", twoLines ? 10 : 4);
+        const options = [[true, true], [true, false], [false, true]];
+        label.style.display = "none";
+        for (const [showName, showValue] of options) {
+          const twoLines = showName && showValue;
+          const halfWidth = Math.max(showName ? nameWidth : 0, showValue ? valueWidth : 0) / 2 + 4;
+          const halfHeight = twoLines ? 16 : 10;
+          const box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight };
+          if (box.left < 0 || box.right > this.width || box.top < 0 || box.bottom > this.height ||
+              occupied.some((other) => overlaps(box, other))) continue;
+          const lowerLeft = screenToModel(this.camera, [box.left, box.bottom]);
+          const upperRight = screenToModel(this.camera, [box.right, box.top]);
+          if (!polygonContainsBox(polygon, [...lowerLeft, ...upperRight])) continue;
+          occupied.push(box);
+          label.style.display = "";
+          label.setAttribute("transform", `translate(${x} ${y})`);
+          labelName.style.display = showName ? "" : "none";
+          labelValue.style.display = showValue ? "" : "none";
+          labelName.setAttribute("y", twoLines ? -3 : 4);
+          labelValue.setAttribute("y", twoLines ? 10 : 4);
+          break;
+        }
       }
     }
 

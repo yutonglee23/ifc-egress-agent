@@ -13,6 +13,8 @@
   --warning: #815619;
   --issue: #8a4f20;
   --pass: #256641;
+  --hatch-base: #e3e9ef;
+  --hatch-stripe: #748597;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -303,7 +305,7 @@ select {
 .symbol-key i { display: inline-block; width: 11px; height: 11px; background: #fff; border-radius: 1px; }
 .symbol-key .exit-key { width: 9px; height: 9px; margin-inline: 2px; border: 2px solid var(--plan-status); transform: rotate(45deg); }
 .symbol-key .door-key { width: 8px; height: 8px; margin-inline: 2px; border-radius: 50%; background: var(--plan-status); }
-.symbol-key .unchecked-key { border: 1px solid #8592a0; background: repeating-linear-gradient(135deg, #e6e9ee 0 3px, #a1acb9 3px 4px); }
+.symbol-key .unchecked-key { border: 1px solid #8592a0; background: repeating-linear-gradient(135deg, var(--hatch-base) 0 6px, var(--hatch-stripe) 6px 8px); }
 .symbol-key .fail-key { border: 2px solid #db303b; }
 
 .review-column { display: grid; gap: 12px; min-width: 0; }

@@ -2,7 +2,7 @@
   "use strict";
 
   const {
-    severity, number, formatMeasure, indexResults, locateFinding, travelLimits, connectedExitCount,
+    severity, number, formatMeasure, indexResults, locateFinding, hasPlanGeometry, travelLimits, connectedExitCount,
   } = globalThis.Egress;
   const get = (id) => document.getElementById(id);
   const ui = {
@@ -357,7 +357,7 @@
     heading.append(element("h3", "", findingName(finding)), badge(finding.severity));
     const subtitle = [ruleTitle(finding.rule_id), storey && storeyName(storey), finding.id].filter(Boolean).join(" · ");
     ui.detail.append(heading, element("p", "muted", subtitle), element("p", "finding-message", finding.message));
-    if (!storey || (!match && !finding.geometry)) {
+    if (!hasPlanGeometry(finding, { storey, element: match })) {
       ui.detail.append(element("p", "muted", "No plan geometry is available for this finding."));
     }
     const measures = element("dl", "detail-measures");

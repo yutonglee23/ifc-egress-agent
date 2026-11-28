@@ -88,9 +88,9 @@
             <canvas id="heatmap" aria-hidden="true"></canvas>
             <svg id="overlay" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Plan geometry">
               <defs>
-                <pattern id="unchecked-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
-                  <rect width="8" height="8" fill="#e6e9ee"></rect>
-                  <path d="M 0 0 V 8" stroke="#a1acb9" stroke-width="2"></path>
+                <pattern id="unchecked-hatch" patternUnits="userSpaceOnUse" width="8" height="8">
+                  <rect width="8" height="8" fill="var(--hatch-base)"></rect>
+                  <rect width="2" height="8" fill="var(--hatch-stripe)"></rect>
                 </pattern>
               </defs>
               <g id="rooms"></g>
