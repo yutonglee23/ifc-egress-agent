@@ -6,7 +6,7 @@ Open the folder `<repo>`. **Do not modify any existing file.** You only create f
 `ifc-egress-agent` checks two fire-escape rules in IFC building models (exit door width; walking distance from each room's most remote point to the nearest exit: 18 m with one exit on the storey, 36 m with two or more). The web page in `web/static/` shows the results as a plan with a distance heatmap, a findings list and a detail panel. It was written by another agent that could not see it in a browser. You can, so you are the first real user.
 
 ## Start the app
-From the repo root, in a terminal: `uv run uvicorn web.app:app --port 8000` and open http://localhost:8000. Stop the server when you are done.
+If http://localhost:8000 already answers, the app is running: just use it. Otherwise, from the repo root in a terminal: `uv run uvicorn web.app:app --port 8000`, open http://localhost:8000, and stop that server when you are done.
 
 ## Try these, in order
 1. First impression: without reading anything else, can you tell what the page does and what to click first?
