@@ -176,6 +176,19 @@ def test_unknown_space_area_blocks_a_pass_but_not_a_fail():
         assert sev(out, "E") == expected
 
 
+def test_capacity_below_table_is_a_lower_bound_when_area_is_missing():
+    known = box_room("K", "Known", 0, 0, 6, 3)  # 18 m² -> 2 people
+    unknown = Space("U", "U", None, "S1", None)
+    p = load_ruleset()["rules"][0]["parameters"]
+    st = Storey("S1", "L1", 0, spaces=[known, unknown], doors=[door("E", (0, 1.5), "y", exit_=True, width=800)])
+    model = BuildingModel("t", "IFC4", None, [st], {}, [])
+    (result,) = door_width.check(model, p)
+    assert result["severity"] == "data_issue" and result["required"] is None
+    unknown.area_m2 = 360
+    (result,) = door_width.check(model, p)
+    assert result["severity"] == "fail" and result["required"]["value"] == 850
+
+
 def test_unmeasured_spaces_are_not_reported_as_passing():
     st = Storey("S1", "L1", 0.0, spaces=[box_room("R", "Room", 0, 0, 5, 5)], doors=[door("D", (5, 2.5), "y")])
     res = build_results(BuildingModel("t", "IFC4", None, [st], {}, []), load_ruleset())
