@@ -214,13 +214,18 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
         remaining_buffered.append(solid.buffer(grid.cell / 2).difference(cut))
     walk |= grid.mask(unary_union(openings)) & ~grid.mask(unary_union(remaining_buffered))
 
+    # Strip shafts after adding doorways, including any overlap with neighbouring spaces.
+    shafts = unary_union([s.footprint for s in storey.spaces if s.footprint is not None and is_shaft(s)])
+    walk &= ~grid.mask(shafts)
+
     # Travel distance is measured to the centre of the exit door (FS Code Part A definition).
     exit_cells = {d.global_id: grid.mask(Point(d.position).buffer(grid.cell * 0.75)) & walk for d in exits}
     sources = np.zeros_like(walk)
     for m in exit_cells.values():
         sources |= m
-    barrier = unary_union(remaining) if not walls.is_empty else None
-    field = geodesic_distance(walk, sources, grid.cell, barrier=barrier, origin=grid.origin, anchors=anchors)
+    barrier = unary_union([*remaining, shafts])
+    field = geodesic_distance(walk, sources, grid.cell, barrier=None if barrier.is_empty else barrier,
+                              origin=grid.origin, anchors=anchors)
     reachable = np.isfinite(field.dist)
     connected = {gid: m & reachable for gid, m in exit_cells.items() if (m & reachable).any()}
     for d in exits:

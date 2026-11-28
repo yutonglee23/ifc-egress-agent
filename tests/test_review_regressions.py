@@ -145,6 +145,18 @@ def test_routes_do_not_pass_through_lift_shafts():
     assert "L" in res.skipped
 
 
+@pytest.mark.parametrize("overlapping_space", [False, True])
+def test_shaft_survives_door_openings_and_overlapping_space_outlines(overlapping_space):
+    a = box_room("A", "Room A", 0.1, 0.1, 5.9 if overlapping_space else 4.9, 4.9)
+    lift = box_room("L", "Lift shaft", 5.1, 0.1, 5.9, 4.9)
+    b = box_room("B", "Room B", 6.1, 0.1, 10.9, 4.9)
+    walls = [wall(0, (0, 0), (0, 5)), wall(1, (5, 0), (5, 5)), wall(2, (6, 0), (6, 5))]
+    doors = [door("E", (0, 2.5), "y", exit_=True), door("D1", (5, 2.5), "y"), door("D2", (6, 2.5), "y")]
+    res = travel_distance.check_storey(Storey("S1", "L1", 0, spaces=[a, lift, b], walls=walls, doors=doors), TD)
+    assert (res.field.index[res.grid.mask(lift.footprint)] == -1).all()
+    assert sev(res.findings, "B") == "fail"
+
+
 def test_door_without_geometry_does_not_open_walls():
     a, b = box_room("A", "Room A", 0.1, 0.1, 4.9, 4.9), box_room("B", "Room B", 5.1, 0.1, 9.9, 4.9)
     walls = [wall(0, (0, 0), (10, 0)), wall(1, (0, 5), (10, 5)), wall(2, (0, 0), (0, 5)), wall(3, (10, 0), (10, 5)), wall(4, (5, 0), (5, 5))]
