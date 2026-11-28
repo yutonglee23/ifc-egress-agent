@@ -25,5 +25,32 @@
     "licence": "CC BY 4.0",
     "attribution": "TU Wien Research Data, doi:10.48436/a185k-86v39",
     "landing_page": "https://researchdata.tuwien.ac.at/records/a185k-86v39"
+  },
+  {
+    "id": "rwth_digitalhub",
+    "file": "DigitalHub_FM-ARC_v2.ifc",
+    "name": "RWTH Aachen DigitalHub v2, architecture",
+    "url": "https://raw.githubusercontent.com/RWTH-E3D/DigitalHub/master/Version_2/DigitalHub_FM-ARC_v2.ifc",
+    "licence": "MIT",
+    "attribution": "RWTH Aachen University, E3D, DigitalHub",
+    "landing_page": "https://github.com/RWTH-E3D/DigitalHub"
+  },
+  {
+    "id": "kit_smiley_west",
+    "file": "arc.ifc",
+    "name": "KIT Smiley West, ten-unit terraced houses",
+    "url": "https://huggingface.co/datasets/sylvainHellin/ifc-bench/resolve/main/projects/smiley_west/arc.ifc",
+    "licence": "Unrestricted use (KIT IAI grant)",
+    "attribution": "Institute for Automation and Applied Informatics (IAI), Karlsruhe Institute of Technology (KIT); mirror: IFC-Bench",
+    "landing_page": "https://www.ifcwiki.org/index.php?title=KIT_IFC_Examples"
+  },
+  {
+    "id": "tuwien_realworld",
+    "file": "RealWorldTestModel-EscapeRouteAnalysis-ZDB-v2.ifc",
+    "name": "TU Wien real-world test model for escape-route analysis v2",
+    "url": "https://researchdata.tuwien.ac.at/records/wzp90-dmf60/files/RealWorldTestModel-EscapeRouteAnalysis-ZDB-v2.ifc?download=1",
+    "licence": "CC BY 4.0",
+    "attribution": "TU Wien Research Data, doi:10.48436/wzp90-dmf60",
+    "landing_page": "https://researchdata.tuwien.ac.at/records/wzp90-dmf60"
   }
 ]
