@@ -201,6 +201,20 @@
         },
         "message": { "type": "string", "description": "One plain-language sentence for the user" },
         "fix_hint": { "type": ["string", "null"] },
+        "related_elements": {
+          "type": "array",
+          "description": "Related IFC elements and why they are relevant to this finding",
+          "items": {
+            "type": "object",
+            "required": ["global_id", "name", "note"],
+            "additionalProperties": false,
+            "properties": {
+              "global_id": { "type": "string" },
+              "name": { "type": ["string", "null"] },
+              "note": { "type": "string" }
+            }
+          }
+        },
         "geometry": {
           "anyOf": [
             { "type": "null" },

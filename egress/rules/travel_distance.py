@@ -322,8 +322,9 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
 
 
 def _no_exits(storey: Storey, out: list, reason: str | None = None) -> None:
+    candidates = exit_candidates(storey)
     groups: dict[tuple, int] = {}
-    for c in exit_candidates(storey):  # doors are often repeated per flat: group identical hints
+    for c in candidates:  # doors are often repeated per flat: group identical hints in the message
         key = (c["name"] or c["global_id"], tuple(c["reasons"]))
         groups[key] = groups.get(key, 0) + 1
     listed = "; ".join(f"{name}{f' ×{n}' if n > 1 else ''} ({', '.join(reasons)})"
@@ -334,7 +335,9 @@ def _no_exits(storey: Storey, out: list, reason: str | None = None) -> None:
     out.append(finding(RULE_ID, "data_issue", ifc_type="IfcBuildingStorey", global_id=storey.global_id, name=storey.name,
                        storey_id=storey.global_id,
                        message=f"On storey {storey.name or storey.global_id}, {what}, so travel distance cannot be measured.{more}",
-                       fix_hint="Mark the exit doors with Pset_DoorCommon.FireExit = true, or ask the agent to propose them from these hints for you to confirm."))
+                       fix_hint="Mark the exit doors with Pset_DoorCommon.FireExit = true, or ask the agent to propose them from these hints for you to confirm.",
+                       related_elements=[{"global_id": c["global_id"], "name": c["name"], "note": "; ".join(c["reasons"])}
+                                         for c in candidates]))
 
 
 def _ring(poly) -> list[list[float]]:

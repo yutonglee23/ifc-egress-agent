@@ -219,6 +219,31 @@ def test_unmeasured_spaces_are_not_reported_as_passing():
     assert space["checked"] is False and space["status"] == "data_issue" and "no exit" in space["note"]
 
 
+def test_no_marked_exits_reports_each_candidate_and_its_reasons():
+    first = door("D1", (0, 1), "y")
+    second = door("D2", (0, 4), "y")
+    for candidate in (first, second):
+        candidate.name = "Repeated door type"
+        candidate.host_wall_external = True
+    unnamed = door("D3", (3, 5), "x")
+    unnamed.name = None
+    st = Storey("S1", "L1", 0, spaces=[box_room("R", "Room", 0, 0, 5, 5)],
+                doors=[first, second, unnamed, door("D4", (2, 2), "y")])
+    results = build_results(BuildingModel("t", "IFC4", None, [st], {}, []), load_ruleset())
+    (issue,) = results["findings"]
+    assert issue["severity"] == "data_issue"
+    assert "no exit doors are marked" in issue["message"]
+    outside = "no space on one side (opens to the outside or to an unmodelled area)"
+    assert issue["related_elements"] == [
+        {"global_id": d.global_id, "name": d.name,
+         "note": outside + "; in an external wall (Pset_WallCommon.IsExternal)"}
+        for d in (first, second)
+    ] + [{"global_id": "D3", "name": None, "note": outside}]
+    assert results["storeys"][0]["exits_connected"] == 0
+    schema = json.loads((ROOT / "contracts" / "results.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(results, schema)
+
+
 @pytest.fixture()
 def office(tmp_path) -> Path:
     src = ROOT / "samples" / "synthetic" / "office_l1.json"
