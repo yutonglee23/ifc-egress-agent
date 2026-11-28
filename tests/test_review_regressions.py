@@ -1,5 +1,6 @@
 """Regression tests for the false passes and unsafe edits found in the independent review (prompts/codex/R1_review.md)."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import ifcopenshell.api.pset
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.util.element as ue
+import jsonschema
 import pytest
 from shapely.geometry import LineString, box
 
@@ -93,6 +95,26 @@ def test_multipart_space_reports_the_worst_area_against_its_own_limit():
     assert result["required"]["value"] == 18
     assert 22 < res.max_travel["R"] < 24
     assert all(x < 24 for x, _ in result["geometry"]["coords"])
+
+
+def test_report_exposes_space_parts_and_counts_only_connected_exits():
+    room = box_room("R", "Room", 0, 0, 6, 5)
+    fragment = box(12, 1, 12.2, 1.2)
+    room.footprint = room.footprint.union(fragment)
+    terrace = box_room("T", "Terrace", 20, 0, 24, 5)
+    walls = [wall(0, (0, 0), (0, 5)), wall(1, (20, 0), (20, 5))]
+    doors = [door("E", (0, 2.5), "y", exit_=True), door("T1", (20, 2.5), "y", exit_=True)]
+    st = Storey("S1", "L1", 0, spaces=[room, terrace], walls=walls, doors=doors)
+    result = build_results(BuildingModel("t.ifc", "IFC4", None, [st], {}, ["Load warning"]), load_ruleset())
+    (storey,) = result["storeys"]
+    space = next(s for s in storey["spaces"] if s["id"] == "R")
+    assert len(space["parts"]) == 2
+    assert space["polygon"] in space["parts"] and max(x for x, _ in space["polygon"]) == 6
+    assert max(x for part in space["parts"] for x, _ in part) == 12.2
+    assert sum(d["is_exit"] for d in storey["doors"]) == 2
+    assert storey["exits_connected"] == 1
+    schema = json.loads((ROOT / "contracts" / "results.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(result, schema)
 
 
 def test_exit_outside_the_walkable_area_does_not_relax_the_limit():

@@ -58,6 +58,7 @@ class StoreyResult:
     field: DistanceField | None
     skipped: dict[str, str]  # space id -> why the rule does not apply to it
     unmeasured: dict[str, str]  # space id -> why it could not be measured
+    exits_connected: int = 0
 
 
 def _make_grid(bounds, cell: float, max_cells: int) -> Grid:
@@ -317,7 +318,7 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
         out.append(finding(RULE_ID, sev, **common, measured=(dmax, "m"), required=(limit, "m", "<="),
                            message=f"From the farthest point of {label}, the nearest exit is {dmax:.1f} m away, {verdict} the {limit:.0f} m limit ({why}).",
                            fix_hint=fix, geometry=geometry))
-    return StoreyResult(out, max_travel, grid, field, skipped, unmeasured)
+    return StoreyResult(out, max_travel, grid, field, skipped, unmeasured, exits_connected=len(connected))
 
 
 def _no_exits(storey: Storey, out: list, reason: str | None = None) -> None:
