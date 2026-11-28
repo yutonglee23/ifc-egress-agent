@@ -19,8 +19,6 @@ SCHEMA = json.loads((ROOT / "contracts" / "results.schema.json").read_text(encod
 def office(tmp_path_factory) -> Path:
     """Build office_l1.ifc from its JSON layout in a temp dir (same layout as the contract example)."""
     src = ROOT / "samples" / "synthetic" / "office_l1.json"
-    if not src.exists():
-        pytest.skip("synthetic layout not generated yet")
     tmp = tmp_path_factory.mktemp("ifc")
     shutil.copy(src, tmp / src.name)
     subprocess.run([sys.executable, str(ROOT / "tools" / "make_test_ifc.py"), str(tmp / src.name)], check=True)
