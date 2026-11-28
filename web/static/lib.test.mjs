@@ -100,6 +100,8 @@ test("optional thresholds and geometry can be absent", () => {
   assert.equal(distanceAt(null, [1, 2]), null);
   assert.equal(formatMeasure({ value: null, unit: "mm" }), "Unavailable");
   assert.equal(formatMeasure({ value: 0, unit: "m", comparator: "<=" }), "≤ 0 m");
+  assert.equal(formatMeasure({ value: 38, unit: "m" }), "38.0 m");
+  assert.equal(formatMeasure({ value: 700, unit: "mm" }), "700 mm");
 });
 
 test("distance colours clamp to the ramp and labels can sit inside concave rooms", () => {

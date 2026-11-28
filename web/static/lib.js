@@ -15,7 +15,8 @@
   function formatMeasure(measure) {
     if (measure?.value == null) return "Unavailable";
     const sign = { ">=": "≥ ", "<=": "≤ " }[measure.comparator] || "";
-    return `${sign}${number.format(measure.value)} ${measure.unit}`.trim();
+    const formatter = measure.unit === "m" && !measure.comparator ? metres : number;
+    return `${sign}${formatter.format(measure.value)} ${measure.unit}`.trim();
   }
 
   function bySeverity(a, b) {
