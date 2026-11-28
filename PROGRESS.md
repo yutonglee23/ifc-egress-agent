@@ -16,8 +16,8 @@ Read this first when resuming. Full plan: `<local path>` (local only).
 | Browser test (AG1) | Antigravity | done. [Browser QA review](docs/qa/ui_review.md) |
 | Portfolio page (AG2) | Antigravity | done in the separate portfolio repository |
 | Threshold evidence sheet (AG4) | Antigravity | prepared outside the repository. Author verification pending |
-| Final pass (C7) | Codex | complete and awaiting review. Both sample JSON files validate, 70 Python and 14 Node tests pass, and the built wheel includes the MIT licence |
-| README screenshot refresh | reviewer | pending |
+| Final pass (C7) | Codex | merged after review. Both sample JSON files validate, 70 Python and 14 Node tests pass, and the built wheel includes the MIT licence |
+| README screenshot refresh and demo GIF | Claude | done (`docs/img/ui_overview.png`, `docs/demo/demo.gif`) |
 | Video, push, CV, email | author (drafts kept outside the repository) | pending |
 
 ## Author to-do
