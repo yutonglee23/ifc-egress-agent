@@ -158,6 +158,16 @@ def test_reported_path_keeps_a_turn_around_a_partition():
     assert LineString(result["geometry"]["coords"]).disjoint(partition)
 
 
+def test_grid_route_does_not_clip_a_door_jamb():
+    partition = box(2.025, 0, 2.175, 6)
+    room = box_room("R", "Room", 0, 0, 6, 6)
+    st = Storey("S1", "L1", 0.0, spaces=[room], walls=[Wall("W", None, "S1", partition)],
+                doors=[door("E", (0, 2.5), "y", exit_=True), door("D", (2.1, 1), "y", width=800)])
+    (result,) = travel_distance.check_storey(st, TD).findings
+    solid = partition.difference(box(2, 0.6, 2.2, 1.4))
+    assert LineString(result["geometry"]["coords"]).disjoint(solid)
+
+
 def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path):
     model = ifcopenshell.open(str(office))
     d1, d2 = [d for d in model.by_type("IfcDoor") if d.Name in ("D01", "D02")]

@@ -150,8 +150,9 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
     if not walls.is_empty:
         # A wall thinner than one cell would let cells on both sides touch; widen it by half a cell.
         walk &= ~grid.mask(walls.buffer(grid.cell / 2))
-    for d in storey.doors:
-        walk |= grid.mask(_opening(d, grid.cell))
+    openings = [_opening(d, grid.cell) for d in storey.doors if d.line]
+    for opening in openings:
+        walk |= grid.mask(opening)
 
     # Travel distance is measured to the centre of the exit door (FS Code Part A definition).
     exit_cells = {d.global_id: grid.mask(Point(d.position).buffer(grid.cell * 0.75)) & walk for d in exits}
@@ -170,7 +171,8 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
     sources = np.zeros_like(walk)
     for m in connected.values():
         sources |= m
-    field = geodesic_distance(walk, sources, grid.cell)
+    barrier = walls.difference(unary_union(openings)) if not walls.is_empty else None
+    field = geodesic_distance(walk, sources, grid.cell, barrier=barrier, origin=grid.origin)
     exits_in = defaultdict(set)  # connected area -> exits that serve it
     for gid, m in connected.items():
         for comp in np.unique(field.component[m]):

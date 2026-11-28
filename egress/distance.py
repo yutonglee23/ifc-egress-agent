@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from math import hypot
 
 import numpy as np
+import shapely
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
+from shapely.geometry.base import BaseGeometry
 
 # Half of the 16-neighbourhood; the graph is undirected, so the other half is implied.
 _OFFSETS = [(0, 1), (1, -1), (1, 0), (1, 1), (1, -2), (1, 2), (2, -1), (2, 1)]
@@ -53,10 +55,19 @@ class DistanceField:
         return out
 
 
-def geodesic_distance(walkable: np.ndarray, sources: np.ndarray, cell_size: float) -> DistanceField:
+def geodesic_distance(
+    walkable: np.ndarray,
+    sources: np.ndarray,
+    cell_size: float,
+    *,
+    barrier: BaseGeometry | None = None,
+    origin: tuple[float, float] = (0.0, 0.0),
+) -> DistanceField:
     """Shortest walking distance from each walkable cell to any source cell."""
     walkable = walkable.astype(bool)
     sources = sources.astype(bool) & walkable
+    if barrier is not None:
+        shapely.prepare(barrier)
     rows, cols = walkable.shape
     index = np.full(walkable.shape, -1, dtype=np.int64)
     cells = np.argwhere(walkable)
@@ -73,6 +84,12 @@ def geodesic_distance(walkable: np.ndarray, sources: np.ndarray, cell_size: floa
             inside = (rr >= 0) & (rr < rows) & (cc >= 0) & (cc < cols)
             ok &= inside
             ok[ok] &= walkable[rr[ok], cc[ok]]
+        if barrier is not None:
+            # An edge can clip a jamb even when all the cell centres around it are walkable.
+            start = np.column_stack((c0[ok], r0[ok]))
+            end = start + (dc, dr)
+            segments = shapely.linestrings((np.stack((start, end), axis=1) + 0.5) * cell_size + origin)
+            ok[ok] &= ~shapely.intersects(barrier, segments)
         src_rows.append(index[r0[ok], c0[ok]])
         dst_rows.append(index[r1[ok], c1[ok]])
         weights.append(np.full(ok.sum(), hypot(dr, dc) * cell_size))
