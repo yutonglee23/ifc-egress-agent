@@ -1,0 +1,52 @@
+{
+  "name": "Office L1",
+  "units": "m",
+  "storeys": [
+    {
+      "name": "Level 1",
+      "elevation": 0.0,
+      "height": 3.0,
+      "walls": [
+        {"id": "W-S", "start": [0, 0], "end": [24, 0], "thickness": 0.2},
+        {"id": "W-N", "start": [0, 12], "end": [24, 12], "thickness": 0.2},
+        {"id": "W-W", "start": [0, 0], "end": [0, 12], "thickness": 0.2},
+        {"id": "W-E", "start": [24, 0], "end": [24, 12], "thickness": 0.2},
+        {"id": "W-C1", "start": [0, 5], "end": [24, 5], "thickness": 0.2},
+        {"id": "W-C2", "start": [0, 7], "end": [24, 7], "thickness": 0.2},
+        {"id": "W-P1", "start": [8, 0], "end": [8, 5], "thickness": 0.2},
+        {"id": "W-P2", "start": [16, 0], "end": [16, 5], "thickness": 0.2},
+        {"id": "W-P3", "start": [12, 7], "end": [12, 12], "thickness": 0.2}
+      ],
+      "spaces": [
+        {"id": "SP-101", "name": "101", "long_name": "Open Office A",
+         "polygon": [[0.1, 0.1], [7.9, 0.1], [7.9, 4.9], [0.1, 4.9]]},
+        {"id": "SP-102", "name": "102", "long_name": "Open Office B",
+         "polygon": [[8.1, 0.1], [15.9, 0.1], [15.9, 4.9], [8.1, 4.9]]},
+        {"id": "SP-103", "name": "103", "long_name": "Meeting Room",
+         "polygon": [[16.1, 0.1], [23.9, 0.1], [23.9, 4.9], [16.1, 4.9]]},
+        {"id": "SP-C01", "name": "C01", "long_name": "Corridor",
+         "polygon": [[0.1, 5.1], [23.9, 5.1], [23.9, 6.9], [0.1, 6.9]]},
+        {"id": "SP-104", "name": "104", "long_name": "Studio",
+         "polygon": [[0.1, 7.1], [11.9, 7.1], [11.9, 11.9], [0.1, 11.9]]},
+        {"id": "SP-105", "name": "105", "long_name": "Workshop",
+         "polygon": [[12.1, 7.1], [23.9, 7.1], [23.9, 11.9], [12.1, 11.9]]}
+      ],
+      "doors": [
+        {"id": "D-01", "name": "D01", "wall": "W-C1", "center": [7, 5],
+         "width": 0.9, "height": 2.1, "is_external": false, "fire_exit": false},
+        {"id": "D-02", "name": "D02", "wall": "W-C1", "center": [15, 5],
+         "width": 0.9, "height": 2.1, "is_external": false, "fire_exit": false},
+        {"id": "D-03", "name": "D03", "wall": "W-C1", "center": [23, 5],
+         "width": 0.9, "height": 2.1, "is_external": false, "fire_exit": false},
+        {"id": "D-04", "name": "D04", "wall": "W-C2", "center": [11, 7],
+         "width": 0.9, "height": 2.1, "is_external": false, "fire_exit": false},
+        {"id": "D-05", "name": "D05", "wall": "W-C2", "center": [13, 7],
+         "width": null, "height": 2.1, "is_external": false, "fire_exit": false},
+        {"id": "E-01", "name": "Exit East", "wall": "W-E", "center": [24, 6],
+         "width": 1.05, "height": 2.1, "is_external": true, "fire_exit": true},
+        {"id": "E-02", "name": "Exit North", "wall": "W-N", "center": [2.4, 12],
+         "width": 0.75, "height": 2.1, "is_external": true, "fire_exit": true}
+      ]
+    }
+  ]
+}
