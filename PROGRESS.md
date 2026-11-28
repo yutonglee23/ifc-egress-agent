@@ -26,8 +26,8 @@ Read this first when resuming. Full plan: `<local path>` (local only).
 2. Try the updated web page after FE2 and C7. Check that the reviewer has refreshed the README screenshot before publishing.
 3. Record the video (script: the video script), create the public GitHub repo, send the email (the submission email draft).
 
-## Before pushing
+## Publication
 
-- Local git identity is a placeholder (`ifc-egress-agent@localhost`). Rewrite commit authors to the author's GitHub no-reply address before the first push.
-- Check the repo for personal data and secrets. `data/` and `outputs/` are ignored.
-- C7 regenerated `web/static/sample_results.json` and all three plots in `docs/img/` with the current unverified ruleset. Refresh the sample JSON if the ruleset changes before publication.
+- History sanitised before the first push (local paths and private file names replaced; see the commit "Update commit references after sanitising the history for publication"); all commits use the author's GitHub no-reply address.
+- Public repository: https://github.com/yutonglee23/ifc-egress-agent
+- `data/` and `outputs/` stay local. Regenerate `web/static/sample_results.json` if the ruleset changes.
