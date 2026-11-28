@@ -1,49 +1,73 @@
 # Rule thresholds, each with the source it comes from.
 # Thresholds are data, not code: to check against another code, copy this file and edit it.
-# `verified` stays false until a human has compared every value below with the cited page.
+# Values below were transcribed from the 2024 edition of the FS Code (PDF pages given) by Claude
+# and must be checked by a person against those pages before `verified` is set to true.
+# PDF: https://www.bd.gov.hk/doc/en/resources/codes-and-references/code-and-design-manuals/fs_code2011.pdf
 
-id: hk-fs-code-2011-part-b-subset
-name: "HK Code of Practice for Fire Safety in Buildings 2011, Part B (subset) - PLACEHOLDER VALUES"
+id: hk-fs-code-2011-2024ed-part-b-subset
+name: "HK Code of Practice for Fire Safety in Buildings 2011 (2024 Edition), Part B - use classification 4a (offices)"
 verified: false
 
 rules:
   door_width:
     title: Exit door clear width
     description: >-
-      Every door that counts as an exit must be at least the minimum clear width.
-      Doors count as exits when Pset_DoorCommon.FireExit or IsExternal is true.
+      Each exit door must be at least the width Table B2 requires for the occupant capacity it serves,
+      and never less than 750 mm (B13.4). Occupant capacity of a storey = total space area / occupancy
+      factor (Table B1). Doors count as exits when Pset_DoorCommon.FireExit or IsExternal is true.
     parameters:
-      min_clear_width_mm: 850        # PLACEHOLDER - to be replaced from the cited clause
-      warning_margin_mm: 50          # widths within this margin above the minimum are flagged as warnings
-      plausible_range_mm: [500, 3000]  # outside this range the value is treated as a data error (often wrong units)
+      occupancy_factor_m2_per_person: 9      # Table B1, 4a Offices (B4.1; printed p.25, PDF p.34)
+      exit_door_min_width_by_capacity:       # Table B2, "Minimum Width of each Exit door" (printed p.34, PDF p.43)
+        # [min persons, max persons, min width mm]
+        - [4, 30, 750]
+        - [31, 200, 850]
+        - [201, 300, 1050]
+        - [301, 500, 1050]
+        - [501, 750, 1200]
+        - [751, 1000, 1200]
+        - [1001, 1250, 1350]
+        - [1251, 1500, 1350]
+        - [1501, 3000, 1500]                 # rows 1501-1750 ... 2751-3000 are all 1500 mm
+      absolute_min_mm: 750                   # B13.4 (printed p.43, PDF p.52): rooms/storeys over 3 persons
+      warning_margin_mm: 50                  # widths within this margin above the minimum are warnings
+      plausible_range_mm: [500, 3000]        # outside this range the value is treated as a data error
     citation:
-      document: "Code of Practice for Fire Safety in Buildings 2011 (Buildings Department, HKSAR)"
-      clause: "PENDING"
-      page: null
-      url: null
-      quote: null
+      document: "Code of Practice for Fire Safety in Buildings 2011 (2024 Edition), Buildings Department, HKSAR"
+      clause: "Table B2 and its note 2 (printed p.34); B13.4 (printed p.43); occupant capacity from B4.1 / Table B1 (printed p.25)"
+      page: 43
+      url: "https://www.bd.gov.hk/doc/en/resources/codes-and-references/code-and-design-manuals/fs_code2011.pdf#page=43"
+      quote: "The width of an exit door should be the least clear width measured between the vertical members of the door frame."
     assumptions:
-      - "The door's OverallWidth (or Qto_DoorBaseQuantities.Width) is taken as its clear width; frames and leaf thickness are not deducted, which is why near-minimum widths are reported as warnings."
-      - "Only the door-width rule is applied here; the number and total width of exits needed for the occupancy are not checked."
+      - "Occupant capacity is estimated per storey from the area of all IfcSpace footprints (circulation included, which errs on the strict side) and one occupancy factor for the whole building."
+      - "The door's OverallWidth (or Qto_DoorBaseQuantities.Width) is taken as its clear width. Table B2 note 2 measures between the frame members, so widths just above the minimum are reported as warnings."
+      - "Only the per-door minimum of Table B2 is checked; the minimum number of exits and their total width are not."
 
   travel_distance:
     title: Room-to-exit travel distance
     description: >-
-      From any point in a space, the walking distance to the nearest exit door on the same storey
-      must not exceed the limit.
+      From the most remote point of each space, the walking distance to the centre of the nearest exit door
+      on the same storey must not exceed the limit: 18 m where the storey has a single exit (the whole route is
+      a deadend, B11.2(c)(i)), 36 m where it has two or more exits (B11.3(a)(iii)).
     parameters:
-      max_travel_m: 20.0             # PLACEHOLDER - to be replaced from the cited table
+      max_deadend_m: 18                      # B11.2(c)(i), all other use classifications (printed p.37, PDF p.46)
+      max_travel_two_or_more_exits_m: 36     # B11.3(a)(iii), no balcony approach (printed p.38, PDF p.47)
+      warning_ratio: 0.9                     # distances above 90% of the limit are warnings (see assumptions)
       grid_cell_m: 0.25
-      max_grid_cells: 250000         # the cell size grows for very large storeys to stay within this
-      nominal_door_width_mm: 800     # opening used for routing when a door has no geometry
+      max_grid_cells: 250000                 # the cell size grows for very large storeys to stay within this
+      nominal_door_width_mm: 800             # opening used for routing when a door has no geometry
+      space_gap_tolerance_m: 0.3             # gaps between spaces narrower than this, with no wall, are walkable
+      wall_block_band_m: [0.5, 1.5]          # a wall blocks only if its body spans part of this band above the floor
     citation:
-      document: "Code of Practice for Fire Safety in Buildings 2011 (Buildings Department, HKSAR)"
-      clause: "PENDING"
-      page: null
-      url: null
-      quote: null
+      document: "Code of Practice for Fire Safety in Buildings 2011 (2024 Edition), Buildings Department, HKSAR"
+      clause: "B11.2(c)(i) (printed p.37) and B11.3(a)(iii) (printed p.38); 'Travel distance' in Part A (printed p.18)"
+      page: 47
+      url: "https://www.bd.gov.hk/doc/en/resources/codes-and-references/code-and-design-manuals/fs_code2011.pdf#page=47"
+      quote: "for all other Use Classifications not provided with balcony approach: 36m to the nearest protected exit"
     assumptions:
-      - "Walking distance is computed on a plan grid (default 0.25 m) with 16 move directions and no corner cutting; error is about 2-3% of the distance."
-      - "Spaces (IfcSpace) define where people can walk; walls block; doors reopen the wall across their width."
-      - "Each storey is checked on its own: exit doors on that storey (including doors into protected stairs marked FireExit) are the targets."
-      - "Furniture and fixed obstructions are not modelled, so real routes can be longer."
+      - "Doors marked FireExit or IsExternal are treated as protected exits or discharge points; distances are measured to the door's centre, as in the Part A definition."
+      - "The shortest walking path hugs corners, while the code measures along the centreline of the exit route, so reported distances can be slightly short; results above 90% of the limit are warnings."
+      - "On storeys with two or more exits, the 18 m deadend limit before a point of choice (B11.2) is not checked separately."
+      - "Walking distance is computed on a plan grid (default 0.25 m) with 16 move directions and no corner cutting; error about 2-3%."
+      - "Neighbouring spaces separated by a gap under 0.3 m with no wall in it (e.g. an open stair beside a hall) are treated as connected."
+      - "A wall blocks walking only if its body spans part of 0.5-1.5 m above the storey floor, so bulkheads and upper-level wall segments assigned to the storey do not."
+      - "Each storey is checked on its own. Furniture and fixed obstructions are not modelled."

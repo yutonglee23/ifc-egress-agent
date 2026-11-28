@@ -7,8 +7,11 @@ from egress.distance import geodesic_distance
 from egress.ifc_loader import BuildingModel, Door, Space, Storey, Wall
 from egress.rules import door_width, travel_distance
 
-DW = {"min_clear_width_mm": 850, "warning_margin_mm": 50, "plausible_range_mm": [500, 3000]}
-TD = {"max_travel_m": 20.0, "grid_cell_m": 0.25, "max_grid_cells": 250000, "nominal_door_width_mm": 800}
+DW = {"occupancy_factor_m2_per_person": 9, "absolute_min_mm": 750, "warning_margin_mm": 50,
+      "plausible_range_mm": [500, 3000],
+      "exit_door_min_width_by_capacity": [[4, 30, 750], [31, 200, 850], [201, 500, 1050]]}
+TD = {"max_deadend_m": 18, "max_travel_two_or_more_exits_m": 36, "warning_ratio": 0.9,
+      "grid_cell_m": 0.25, "max_grid_cells": 250000, "nominal_door_width_mm": 800}
 
 
 def door(gid, width, exit_=False, centre=(0.0, 0.0), axis="x"):
@@ -18,8 +21,11 @@ def door(gid, width, exit_=False, centre=(0.0, 0.0), axis="x"):
                 900.0, exit_, "Pset_DoorCommon.FireExit" if exit_ else None)
 
 
-def model_with(doors):
-    return BuildingModel("t.ifc", "IFC4", None, [Storey("S1", "L1", 0.0, doors=doors)], {}, [])
+def model_with(doors, area_m2=900.0):
+    """One storey whose spaces total area_m2 (900 m2 / 9 = 100 occupants -> 850 mm band)."""
+    side = area_m2 ** 0.5
+    spaces = [Space("SP", "SP", None, "S1", box(0, 0, side, side))] if area_m2 else []
+    return BuildingModel("t.ifc", "IFC4", None, [Storey("S1", "L1", 0.0, spaces=spaces, doors=doors)], {}, [])
 
 
 def severities(findings):
@@ -27,13 +33,22 @@ def severities(findings):
 
 
 def test_door_width_classifies_exits_and_data_issues():
-    doors = [door("narrow", 750, True), door("edge", 870, True), door("wide", 1000, True),
+    doors = [door("narrow", 800, True), door("edge", 870, True), door("wide", 1000, True),
              door("nowidth_exit", None, True), door("nowidth_inner", None, False),
              door("inner_narrow", 700, False), door("units", 0.9, True)]
     sev = severities(door_width.check(model_with(doors), DW))
     assert sev == {"narrow": "fail", "edge": "warning", "wide": "pass", "nowidth_exit": "data_issue",
                    "nowidth_inner": "data_issue", "units": "data_issue"}
     assert "inner_narrow" not in sev  # the minimum applies to exits only
+
+
+def test_required_width_follows_occupant_capacity():
+    d = [door("E", 790, True)]
+    assert severities(door_width.check(model_with(d, 200.0), DW))["E"] == "warning"  # 23 people -> 750 mm (+50 margin)
+    assert severities(door_width.check(model_with(d, 900.0), DW))["E"] == "fail"  # 100 people -> 850 mm
+    assert severities(door_width.check(model_with(d, 2700.0), DW))["E"] == "fail"  # 300 people -> 1050 mm
+    assert severities(door_width.check(model_with(d, 18.0), DW))["E"] == "pass"  # 2 people -> no minimum
+    assert severities(door_width.check(model_with(d, 0), DW))["E"] == "data_issue"  # no spaces -> unknown
 
 
 def test_distance_straight_and_diagonal_accuracy():
@@ -71,13 +86,29 @@ def two_rooms(exit_width=1.0):
 def test_travel_distance_routes_through_the_door():
     res = travel_distance.check_storey(two_rooms(), TD)
     sev = severities(res.findings)
-    # Room A's far corner (0.1, 0.1 or 5.9) walks to the door at (10,3) then to the exit at (20,3): ~10.4 + 10 m
+    # Room A's far corner walks to the door at (10,3) then to the exit centre at (20,3): ~10.4 + 10 m
     assert 19.5 < res.max_travel["A"] < 21.5
+    assert sev["A"] == "fail"  # one exit, so the 18 m deadend limit applies
     assert res.max_travel["B"] < 11
     assert sev["B"] == "pass"
     path = next(f for f in res.findings if f["element"]["global_id"] == "A")["geometry"]["coords"]
     crossing = LineString(path).intersection(LineString([(10, 0), (10, 6)]))
     assert 2.55 <= crossing.y <= 3.45  # the route crosses the dividing wall inside the door opening
+
+
+def test_limit_depends_on_number_of_exits():
+    st = two_rooms()
+    second = Door("E2", "E2", "S1", (0, 3), [(0, 2.5), (0, 3.5)], 0.2, 1000, "OverallWidth", 1000, True, "x")
+    st.doors.append(second)
+    res = travel_distance.check_storey(st, TD)
+    f = {x["element"]["global_id"]: x for x in res.findings}
+    assert f["A"]["required"]["value"] == 36 and f["A"]["severity"] == "pass"
+    assert "2 exits" in f["A"]["message"]
+
+
+def test_near_limit_is_a_warning():
+    res = travel_distance.check_storey(two_rooms(), {**TD, "max_deadend_m": 21})  # A is ~20.3 m, > 90% of 21
+    assert severities(res.findings)["A"] == "warning"
 
 
 def test_room_without_route_fails_and_storey_without_exits_is_data_issue():

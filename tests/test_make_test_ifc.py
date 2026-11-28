@@ -25,7 +25,7 @@ SYNTHETIC_DIR = Path(__file__).resolve().parents[1] / "samples" / "synthetic"
         pytest.param(
             "dead_end_l1",
             (1, 9, 6, 6, 6),
-            {"D-01": 0.9, "D-02": 0.9, "D-03": 0.9, "D-04": 0.9, "D-05": 0.9, "E-01": 0.75},
+            {"D-01": 0.9, "D-02": 0.9, "D-03": 0.9, "D-04": 0.9, "D-05": 0.9, "E-01": 0.70},
             {"E-01"},
             id="dead-end",
         ),

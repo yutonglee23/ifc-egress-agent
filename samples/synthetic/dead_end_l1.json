@@ -43,7 +43,7 @@
         {"id": "D-05", "name": "D05", "wall": "W-C1", "center": [30, 2],
          "width": 0.9, "height": 2.1, "is_external": false, "fire_exit": false},
         {"id": "E-01", "name": "Exit West", "wall": "W-W", "center": [0, 1],
-         "width": 0.75, "height": 2.1, "is_external": true, "fire_exit": true}
+         "width": 0.70, "height": 2.1, "is_external": true, "fire_exit": true}
       ]
     }
   ]

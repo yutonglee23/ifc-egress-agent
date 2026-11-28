@@ -20,7 +20,9 @@ STATUS_COLOUR = {"pass": "#2e9d5b", "warning": "#d9a400", "data_issue": "#e07b00
 
 def plot(results: dict, out: Path, storey_index: int = 0) -> None:
     st = results["storeys"][storey_index]
-    limit = next(r["parameters"]["max_travel_m"] for r in results["ruleset"]["rules"] if r["id"] == "travel_distance")
+    limits = [f["required"]["value"] for f in results["findings"]
+              if f["rule_id"] == "travel_distance" and f["required"] and f["element"]["storey_id"] == st["id"]]
+    limit = limits[0] if limits else 0.0  # the limit depends on how many exits the storey has
     fig, ax = plt.subplots(figsize=(11, 6.5))
     f = st.get("distance_field")
     if f:

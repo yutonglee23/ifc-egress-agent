@@ -17,8 +17,9 @@ from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
 from egress.distance import DistanceField, geodesic_distance
+from egress.exits import candidates as exit_candidates
 from egress.findings import finding
-from egress.ifc_loader import Door, Storey
+from egress.ifc_loader import Door, Storey, Wall
 
 RULE_ID = "travel_distance"
 
@@ -71,9 +72,25 @@ def _opening(d: Door, cell: float, nominal_m: float):
     return None
 
 
+def _blocks(w: Wall, storey: Storey, p: dict[str, Any]) -> bool:
+    """A wall blocks walking only if its body occupies the walking band above this storey's floor.
+    Bulkheads and wall segments of the storey above (often assigned to the lower storey) do not."""
+    if w.z_min is None or w.z_max is None or storey.elevation is None:
+        return True
+    lo, hi = p.get("wall_block_band_m", [0.5, 1.5])
+    return w.z_min < storey.elevation + hi and w.z_max > storey.elevation + lo
+
+
+def storey_limit(n_exits: int, p: dict[str, Any]) -> tuple[float, str]:
+    """With one exit the whole route is a deadend; with two or more the overall limit applies."""
+    if n_exits >= 2:
+        return float(p["max_travel_two_or_more_exits_m"]), f"{n_exits} exits on this storey"
+    return float(p["max_deadend_m"]), "single exit, so the whole route is a deadend"
+
+
 def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
-    limit = float(p["max_travel_m"])
     nominal_m = float(p["nominal_door_width_mm"]) / 1000
+    warn_ratio = float(p["warning_ratio"])
     sid = storey.global_id
     out: list[dict[str, Any]] = []
     spaces = [s for s in storey.spaces if s.footprint is not None]
@@ -87,25 +104,40 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
     if not spaces:
         return StoreyResult(out, {}, None, None)
     if not exits:
+        groups: dict[tuple, int] = {}
+        for c in exit_candidates(storey):  # doors are often repeated per flat: group identical hints
+            key = (c["name"] or c["global_id"], tuple(c["reasons"]))
+            groups[key] = groups.get(key, 0) + 1
+        listed = "; ".join(f"{name}{f' ×{n}' if n > 1 else ''} ({', '.join(reasons)})"
+                           for (name, reasons), n in list(groups.items())[:4])
+        extra = f" and {len(groups) - 4} more" if len(groups) > 4 else ""
+        more = f" Likely exits: {listed}{extra}." if groups else " No door looks like an exit from its geometry or properties."
         out.append(finding(RULE_ID, "data_issue", ifc_type="IfcBuildingStorey", global_id=sid, name=storey.name,
-                           storey_id=sid, message=f"No exit doors were identified on storey {storey.name or sid}, so travel distance cannot be measured.",
-                           fix_hint="Mark exit doors with Pset_DoorCommon.FireExit = true (the agent can propose candidates, such as doors in external walls, for you to confirm)."))
+                           storey_id=sid, message=f"No exit doors are marked on storey {storey.name or sid}, so travel distance cannot be measured.{more}",
+                           fix_hint="Mark the exit doors with Pset_DoorCommon.FireExit = true, or ask the agent to propose them from these hints for you to confirm."))
         return StoreyResult(out, {s.global_id: None for s in spaces}, None, None)
+    limit, why = storey_limit(len(exits), p)
 
     extent = unary_union([s.footprint for s in spaces] + [w.footprint for w in storey.walls if w.footprint is not None])
     grid = _make_grid(extent.bounds, float(p["grid_cell_m"]), int(p["max_grid_cells"]))
 
-    walk = grid.mask(unary_union([s.footprint for s in spaces]))
-    walls = unary_union([w.footprint for w in storey.walls if w.footprint is not None])
+    # Close small gaps between neighbouring spaces (loose boundaries, railings modelled as nothing):
+    # grow then shrink by half the tolerance. Gaps that hold a wall are blocked again below.
+    tol = float(p.get("space_gap_tolerance_m", 0.0))
+    floor = unary_union([s.footprint for s in spaces])
+    if tol > 0:
+        floor = floor.buffer(tol / 2, join_style="mitre").buffer(-tol / 2, join_style="mitre")
+    walk = grid.mask(floor)
+    walls = unary_union([w.footprint for w in storey.walls if w.footprint is not None and _blocks(w, storey, p)])
     if not walls.is_empty:
         # A wall thinner than one cell would let cells on both sides touch; widen it by half a cell.
         walk &= ~grid.mask(walls.buffer(grid.cell / 2))
     for d in storey.doors:
         walk |= grid.mask(_opening(d, grid.cell, nominal_m))
+    # Travel distance is measured to the centre of the exit door (FS Code Part A definition).
     sources = np.zeros_like(walk)
     for d in exits:
-        target = LineString(d.line) if d.line else Point(d.position)
-        sources |= grid.mask(target.buffer(grid.cell * 0.75, cap_style="flat" if d.line else "round"))
+        sources |= grid.mask(Point(d.position).buffer(grid.cell * 0.75))
     sources &= walk
 
     field = geodesic_distance(walk, sources, grid.cell)
@@ -134,13 +166,19 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
         max_travel[s.global_id] = round(dmax, 1)
         path = LineString([grid.xy(rr, cc) for rr, cc in field.path_to_source(r, c)] or [grid.xy(r, c)] * 2)
         path = [[round(x, 3), round(y, 3)] for x, y in path.simplify(grid.cell).coords]
-        ok = dmax <= limit
+        if dmax > limit:
+            sev, verdict = "fail", "over"
+            fix = "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit."
+        elif dmax > warn_ratio * limit:
+            sev, verdict = "warning", "just within"
+            fix = "Close to the limit: the code measures along the route centreline, which is a little longer than this shortest path. Check it on the drawings."
+        else:
+            sev, verdict, fix = "pass", "within", None
         out.append(finding(
-            RULE_ID, "pass" if ok else "fail", **common, measured=(dmax, "m"), required=(limit, "m", "<="),
-            message=(f"From the farthest point of {label}, the nearest exit is {dmax:.1f} m away "
-                     f"({'within' if ok else 'over'} the {limit:.0f} m limit)."),
-            fix_hint=None if ok else "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit.",
-            geometry={"type": "path", "coords": path}))
+            RULE_ID, sev, **common, measured=(dmax, "m"), required=(limit, "m", "<="),
+            message=(f"From the farthest point of {label}, the nearest exit is {dmax:.1f} m away, "
+                     f"{verdict} the {limit:.0f} m limit ({why})."),
+            fix_hint=fix, geometry={"type": "path", "coords": path}))
     return StoreyResult(out, max_travel, grid, field)
 
 

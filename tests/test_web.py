@@ -13,9 +13,9 @@ client = TestClient(app)
 
 def test_samples_listed_and_checkable():
     ids = [s["id"] for s in client.get("/api/samples").json()]
-    if "office_l1" not in ids:
+    if "dead_end_l1" not in ids:
         pytest.skip("synthetic samples not generated")
-    r = client.post("/api/check/sample/office_l1")
+    r = client.post("/api/check/sample/dead_end_l1")
     assert r.status_code == 200 and r.json()["summary"]["by_severity"]["fail"] >= 1
 
 

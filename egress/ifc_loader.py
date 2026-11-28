@@ -40,6 +40,8 @@ class Door:
     geometry_width_mm: float | None  # long side of the plan footprint, for information only
     is_exit: bool
     exit_reason: str | None
+    fire_rating: str | None = None  # Pset_DoorCommon.FireRating, if filled in
+    host_wall_external: bool | None = None  # Pset_WallCommon.IsExternal of the wall the door sits in
 
 
 @dataclass
@@ -57,6 +59,8 @@ class Wall:
     name: str | None
     storey_id: str | None
     footprint: BaseGeometry | None
+    z_min: float | None = None  # world height range of the body, metres
+    z_max: float | None = None
 
 
 @dataclass
@@ -146,6 +150,21 @@ def _door_width_mm(door, scale_to_m: float) -> tuple[float | None, str | None]:
     return None, None
 
 
+def _fire_rating(door) -> str | None:
+    value = (uel.get_pset(door, "Pset_DoorCommon") or {}).get("FireRating")
+    value = str(value).strip() if value is not None else ""
+    return value if value and value.lower() not in ("fire rating", "none", "-", "0") else None
+
+
+def _host_wall_external(door) -> bool | None:
+    for fill in getattr(door, "FillsVoids", None) or []:
+        for void in fill.RelatingOpeningElement.VoidsElements or []:
+            value = (uel.get_pset(void.RelatingBuildingElement, "Pset_WallCommon") or {}).get("IsExternal")
+            if value is not None:
+                return bool(value)
+    return None
+
+
 def _exit_reason(door) -> str | None:
     common = uel.get_pset(door, "Pset_DoorCommon") or {}
     if common.get("FireExit") is True:
@@ -155,9 +174,9 @@ def _exit_reason(door) -> str | None:
     return None
 
 
-def _mesh_footprints(model: ifcopenshell.file, elements: list) -> dict[int, BaseGeometry | None]:
-    """Plan footprints for many elements at once, keyed by entity id."""
-    out: dict[int, BaseGeometry | None] = {}
+def _mesh_footprints(model: ifcopenshell.file, elements: list) -> dict[int, tuple[BaseGeometry | None, float, float]]:
+    """Plan footprint and height range for many elements at once, keyed by entity id."""
+    out: dict[int, tuple[BaseGeometry | None, float, float]] = {}
     if not elements:
         return out
     settings = ifcopenshell.geom.settings()
@@ -170,7 +189,8 @@ def _mesh_footprints(model: ifcopenshell.file, elements: list) -> dict[int, Base
             g = shape.geometry
             verts = np.asarray(g.verts, dtype=float).reshape(-1, 3)
             faces = np.asarray(g.faces, dtype=int).reshape(-1, 3)
-            out[shape.id] = _footprint(verts, faces)
+            if len(verts):
+                out[shape.id] = (_footprint(verts, faces), float(verts[:, 2].min()), float(verts[:, 2].max()))
             if not it.next():
                 break
     return out
@@ -198,7 +218,10 @@ def load_model(path: str | Path) -> BuildingModel:
 
     spaces, doors = list(model.by_type("IfcSpace")), list(model.by_type("IfcDoor"))
     walls = [w for t in WALL_TYPES for w in model.by_type(t)]
-    footprints = _mesh_footprints(model, spaces + doors + walls)
+    meshes = _mesh_footprints(model, spaces + doors + walls)
+
+    def plan(el) -> BaseGeometry | None:
+        return meshes.get(el.id(), (None, 0.0, 0.0))[0]
 
     def storey_for(el) -> Storey:
         s = _storey_of(el)
@@ -207,20 +230,22 @@ def load_model(path: str | Path) -> BuildingModel:
     for sp in spaces:
         st = storey_for(sp)
         st.spaces.append(Space(sp.GlobalId, sp.Name, getattr(sp, "LongName", None), st.global_id,
-                               _largest_polygon(footprints.get(sp.id()))))
+                               _largest_polygon(plan(sp))))
     for w in walls:
         st = storey_for(w)
-        st.walls.append(Wall(w.GlobalId, w.Name, st.global_id, footprints.get(w.id())))
+        fp, z0, z1 = meshes.get(w.id(), (None, None, None))
+        st.walls.append(Wall(w.GlobalId, w.Name, st.global_id, fp, z0, z1))
     for d in doors:
         st = storey_for(d)
-        centre, line, depth, geom_w = _door_span(footprints.get(d.id()))
+        centre, line, depth, geom_w = _door_span(plan(d))
         if centre is None and d.ObjectPlacement is not None:  # no body: fall back to the placement point
             m = ifcopenshell.util.placement.get_local_placement(d.ObjectPlacement)
             centre = (float(m[0][3]) * scale, float(m[1][3]) * scale)
         width, source = _door_width_mm(d, scale)
         reason = _exit_reason(d)
         st.doors.append(Door(d.GlobalId, d.Name, st.global_id, centre, line, depth, width, source,
-                             geom_w * 1000 if geom_w else None, reason is not None, reason))
+                             geom_w * 1000 if geom_w else None, reason is not None, reason,
+                             _fire_rating(d), _host_wall_external(d)))
 
     project = (model.by_type("IfcProject") or [None])[0]
     return BuildingModel(path.name, model.schema, getattr(project, "Name", None),

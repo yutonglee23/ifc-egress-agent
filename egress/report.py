@@ -115,6 +115,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-o", "--out", help="write the results JSON here")
     ap.add_argument("--rules", help="rules YAML (default: rules.yaml in the repo)")
     a = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):  # e.g. a GBK Windows console cannot print "m²"
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     results = check_file(a.model, a.rules)
     if a.out:
         Path(a.out).write_text(json.dumps(results, indent=1), encoding="utf-8")

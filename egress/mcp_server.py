@@ -21,6 +21,7 @@ import ifcopenshell.util.element as uel
 import ifcopenshell.util.unit as uunit
 from mcp.server.mcpserver import MCPServer
 
+from egress.exits import candidates as exit_candidates
 from egress.ifc_loader import load_model
 from egress.report import build_results
 from egress.ruleset import load_ruleset
@@ -104,14 +105,24 @@ def get_finding(path: str, finding_id: str) -> dict[str, Any]:
 
 
 @server.tool()
-def list_doors(path: str) -> list[dict[str, Any]]:
-    """Every door with its width, whether it counts as an exit and why, and a width estimate from its
-    geometry. Useful for finding exit candidates when a storey has none marked."""
+def list_doors(path: str, only_exit_candidates: bool = False) -> list[dict[str, Any]]:
+    """Every door with its width, whether it counts as an exit and why, a width estimate from its
+    geometry, its fire rating, and - for unmarked doors - reasons it may be an exit (e.g. no space on
+    one side, opens into a stair). Use the reasons as evidence when proposing FireExit fixes."""
     model = load_model(_key(path))
-    return [{"global_id": d.global_id, "name": d.name, "storey": st.name, "width_mm": d.width_mm,
-             "width_source": d.width_source, "geometry_width_mm": round(d.geometry_width_mm) if d.geometry_width_mm else None,
-             "is_exit": d.is_exit, "exit_reason": d.exit_reason}
-            for st in model.storeys for d in st.doors]
+    rows = []
+    for st in model.storeys:
+        hints = {c["global_id"]: c for c in exit_candidates(st)}
+        for d in st.doors:
+            c = hints.get(d.global_id)
+            if only_exit_candidates and c is None:
+                continue
+            rows.append({"global_id": d.global_id, "name": d.name, "storey": st.name, "width_mm": d.width_mm,
+                         "width_source": d.width_source,
+                         "geometry_width_mm": round(d.geometry_width_mm) if d.geometry_width_mm else None,
+                         "fire_rating": d.fire_rating, "is_exit": d.is_exit, "exit_reason": d.exit_reason,
+                         "exit_candidate_reasons": c["reasons"] if c else []})
+    return rows
 
 
 @server.tool()
