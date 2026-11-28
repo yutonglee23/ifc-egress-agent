@@ -3,7 +3,7 @@
 Checks two fire-escape rules in an IFC building model, shows the result on an interactive plan, and lets an AI agent explain each problem against the cited code clause and, once you confirm, fix the model data.
 
 1. **Exit door width.** Each exit door must be at least as wide as Table B2 requires for the number of people it serves.
-2. **Travel distance.** From the most remote point of every room, the walk to the nearest exit must be within the limit: 18 m when a storey has one exit, 36 m when it has two or more.
+2. **Travel distance.** From the most remote point of every room, the walk to the nearest exit must be within the limit: 18 m where only one exit serves that part of the storey, 36 m where two or more do.
 
 Thresholds come from Hong Kong's *Code of Practice for Fire Safety in Buildings 2011* (2024 edition), use classification 4a (offices). Each one is cited by clause and page in [`rules.yaml`](rules.yaml).
 
@@ -27,7 +27,7 @@ uv run python tools/fetch_samples.py          # optional: three open IFC models 
 # Web page: upload an .ifc or pick a sample
 uv run uvicorn web.app:app --port 8000        # open http://localhost:8000
 
-# Command line: exit code 0 = all checked and passing, 1 = something fails, 2 = no fails but incomplete (data issues)
+# Command line: exit code 1 = something fails, 2 = no fails but incomplete (data issues), 0 = neither (warnings allowed)
 uv run python -m egress.report samples/synthetic/dead_end_l1.ifc -o results.json
 
 uv run pytest                                  # 32 tests, also run by CI on Linux and Windows
@@ -67,7 +67,7 @@ The synthetic models passed early. The three open models (KIT FZK-Haus, the buil
 | Lift shafts and balconies "failed" | They are not part of an exit route (the code excludes lifts) | They are skipped and shown as *not checked*, never as passing. |
 | The MCP server crashed on the first proposal | An IfcOpenShell file object was garbage-collected while one of its entities was still in use | Files are kept open per path (and re-opened when the file changes); a regression test covers the loop. |
 
-An independent review by a second model ([`prompts/codex/R1_review.md`](prompts/codex/R1_review.md)) then reproduced cases where the checker passed something it should not. Each now has a test in `tests/test_review_regressions.py`:
+An independent review by a second model ([prompt](prompts/codex/R1_review.md), [full output](docs/reviews/R1_codex.md)) then reproduced cases where the checker passed something it should not. Each got a fix and a test in `tests/test_review_regressions.py`:
 
 | False pass or unsafe edit | Fix |
 |---|---|
@@ -78,6 +78,8 @@ An independent review by a second model ([`prompts/codex/R1_review.md`](prompts/
 | With some spaces' area unknown, the occupant band was too low and a door passed | The capacity is then a lower bound: fails stand, passes become data issues; areas fall back to `Qto_SpaceBaseQuantities` |
 | A storey with no exits showed its rooms as checked and passing | Unmeasured rooms are `checked: false` with a reason; the CLI returns 2 |
 | Editing `FireExit` on one door changed another door that shared the property set; a second run replaced the first output | The edited door gets its own copy of the set; outputs never replace an existing file; proposals are bound to the file version |
+
+A second review of those fixes ([prompt](prompts/codex/R2_review.md), [full output](docs/reviews/R2_codex.md)) judged 2 of them complete and 8 only partly fixed, with new counter-examples: a fully isolated 0.25 m² fragment of a room still passed under the unreachable-area tolerance; a 1 m wide lift shaft let the door openings on both sides meet; a marked door outside a continuous wall opened the wall; a property set shared through separate relationships was still edited for both doors. These are being fixed next; this README is updated when they land.
 
 ## Design decisions
 
@@ -108,7 +110,7 @@ The test asks for code **and prompts**. Every prompt given to an AI tool is in [
 | **Author (Yutong Li)** | Chose the two rules and the jurisdiction; set the ground rules (code decides, AI explains, edits only after confirmation, no API key needed); decided which open models could be downloaded. <!-- add: checked thresholds against the PDF; tested the web page and asked for changes; recorded the video --> |
 | **Claude Code** | Plan and contracts; IFC loader, both rules, distance algorithm, exit hints, report; MCP server and skill; web API; tests; transcribing and checking thresholds against the PDF; fixing what the review found; this README. Reviewed and integrated the other tools' work. |
 | **Codex CLI** | Research on open IFC samples and on the FS Code clauses (`sources/`); the synthetic IFC generator (`tools/make_test_ifc.py`); the web front end (`web/static/`); CI; and, in a separate read-only session, the independent review that found the false passes listed above. |
-| **Antigravity** | Used the web page in a real browser and reported problems with screenshots (`docs/qa/`). <!-- pending --> |
+| **Antigravity** | Added the project to the author's portfolio site (separate repository). Browser testing of this page: in progress. |
 
 ## What I would do next
 
