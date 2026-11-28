@@ -26,7 +26,7 @@ from egress.distance import DistanceField, geodesic_distance
 from egress.exits import candidates as exit_candidates
 from egress.exits import is_shaft, skip_reason
 from egress.findings import finding
-from egress.ifc_loader import Door, Storey, largest_polygon
+from egress.ifc_loader import Door, Storey, Wall, largest_polygon
 
 RULE_ID = "travel_distance"
 
@@ -89,6 +89,24 @@ def _blocks(z_min: float | None, z_max: float | None, storey: Storey, p: dict[st
     return z_min < storey.elevation + hi and z_max > storey.elevation + lo
 
 
+def wall_passages(wall: Wall, storey: Storey, p: dict[str, Any]):
+    """Floor-level unfilled openings, clipped to their host wall."""
+    if wall.footprint is None or not wall.voids:
+        return None
+    _, headroom = p.get("wall_block_band_m", [0.5, 1.5])
+    search = float(p.get("space_gap_tolerance_m", 0.0)) / 2
+    passages = []
+    for footprint, z_min, z_max in wall.voids:
+        # Room geometry can start at the finish above the storey's structural datum.
+        floor = min((s.z_min for s in storey.spaces
+                     if s.z_min is not None and s.footprint is not None and not is_shaft(s)
+                     and s.footprint.dwithin(footprint, search + 0.001)),
+                    default=storey.elevation)
+        if floor is not None and z_min <= floor + 0.001 and z_max >= floor + headroom:
+            passages.append(footprint.buffer(0.001).intersection(wall.footprint))
+    return unary_union(passages) if passages else None
+
+
 def _limit(n_exits: int, p: dict[str, Any]) -> tuple[float, str]:
     """With one exit the whole route is a deadend; with two or more the overall limit applies."""
     if n_exits >= 2:
@@ -139,14 +157,24 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
     # People walk through spaces, but never through lift shafts. Small wall-less gaps between
     # spaces (loose boundaries, open stairs) are closed by growing and shrinking half the tolerance.
     route_spaces = [s.footprint for s in storey.spaces if s.footprint is not None and not is_shaft(s)]
+    blocked = []
+    for w in storey.walls:
+        parts = [fp for fp, lo, hi in (w.parts or [(w.footprint, w.z_min, w.z_max)])
+                 if fp is not None and _blocks(lo, hi, storey, p)]
+        if not parts:
+            continue
+        passage = wall_passages(w, storey, p)
+        if passage is None:
+            blocked.extend(parts)
+        else:
+            route_spaces.append(passage)
+            blocked.append(unary_union(parts).difference(passage))
     floor = unary_union(route_spaces)
     tol = float(p.get("space_gap_tolerance_m", 0.0))
     if tol > 0:
         floor = floor.buffer(tol / 2, join_style="mitre").buffer(-tol / 2, join_style="mitre")
     walk = grid.mask(floor)
-    walls = unary_union([footprint for w in storey.walls
-                         for footprint, z_min, z_max in (w.parts or [(w.footprint, w.z_min, w.z_max)])
-                         if footprint is not None and _blocks(z_min, z_max, storey, p)])
+    walls = unary_union(blocked)
     if not walls.is_empty:
         # A wall thinner than one cell would let cells on both sides touch; widen it by half a cell.
         walk &= ~grid.mask(walls.buffer(grid.cell / 2))

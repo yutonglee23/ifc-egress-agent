@@ -83,7 +83,9 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
                  for d in st.doors if d.position]
         walls = []
         for w in st.walls:
-            for i, poly in enumerate(_polys(w.footprint)):
+            passage = travel_distance.wall_passages(w, st, td_params)
+            footprint = w.footprint.difference(passage) if passage is not None else w.footprint
+            for i, poly in enumerate(_polys(footprint)):
                 walls.append({"id": w.global_id if i == 0 else f"{w.global_id}#{i}", "name": w.name,
                               "polygon": _ring(poly.simplify(0.005))})
         geoms = [s.footprint for s in st.spaces if s.footprint is not None] + [w.footprint for w in st.walls if w.footprint is not None]

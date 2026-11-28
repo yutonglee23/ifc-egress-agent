@@ -55,6 +55,7 @@ class Space:
     is_external: bool = False  # Pset_SpaceCommon.IsExternal
     area_m2: float | None = None  # from the footprint, else from Qto_SpaceBaseQuantities
     area_source: str | None = None
+    z_min: float | None = None  # bottom of the space body in world metres
 
 
 @dataclass
@@ -66,6 +67,7 @@ class Wall:
     z_min: float | None = None  # world height range of the body, metres
     z_max: float | None = None
     parts: list[PlanMesh] = field(default_factory=list)
+    voids: list[PlanMesh] = field(default_factory=list)  # unfilled, through-opening bodies
 
 
 @dataclass
@@ -253,6 +255,14 @@ def _wall_parts(wall):
             yield from _wall_parts(part)
 
 
+def _unfilled_openings(wall):
+    for rel in wall.HasOpenings:
+        opening = rel.RelatedOpeningElement
+        if (opening.is_a("IfcOpeningElement") and not opening.HasFillings
+                and getattr(opening, "PredefinedType", None) != "RECESS"):
+            yield opening
+
+
 def load_model(path: str | Path) -> BuildingModel:
     path = Path(path)
     model = ifcopenshell.open(str(path))
@@ -287,8 +297,10 @@ def load_model(path: str | Path) -> BuildingModel:
         return meshes.get(el.id(), (None, 0.0, 0.0))[0]
 
     parts_by_wall = {w.id(): list(_wall_parts(w)) for w in walls if plan(w) is None}
-    part_elements = {part.id(): part for parts in parts_by_wall.values() for part in parts}
-    part_meshes = _mesh_footprints(model, list(part_elements.values()))
+    voids_by_wall = {w.id(): list(_unfilled_openings(w)) for w in walls}
+    extra = {element.id(): element for groups in (parts_by_wall, voids_by_wall)
+             for elements in groups.values() for element in elements}
+    meshes.update(_mesh_footprints(model, list(extra.values())))
 
     unassigned: list[str] = []
 
@@ -312,19 +324,20 @@ def load_model(path: str | Path) -> BuildingModel:
             q = _quantity(sp, "Qto_SpaceBaseQuantities", ("NetFloorArea", "GrossFloorArea"), area_scale)
             area, src = (q[0], q[1]) if q else (None, None)
         st.spaces.append(Space(sp.GlobalId, sp.Name, getattr(sp, "LongName", None), st.global_id,
-                               fp, external, area, src))
+                               fp, external, area, src, meshes[sp.id()][1] if fp is not None else None))
     for w in walls:
         st = storey_for(w)
         fp, z0, z1 = meshes.get(w.id(), (None, None, None))
         parts = []
         for part in parts_by_wall.get(w.id(), []):
-            mesh = part_meshes.get(part.id())
+            mesh = meshes.get(part.id())
             if mesh and mesh[0] is not None:
                 parts.append(mesh)
         if parts:
             fp = shapely.union_all([part[0] for part in parts])
             z0, z1 = min(part[1] for part in parts), max(part[2] for part in parts)
-        st.walls.append(Wall(w.GlobalId, w.Name, st.global_id, fp, z0, z1, parts))
+        voids = [meshes[o.id()] for o in voids_by_wall[w.id()] if plan(o) is not None]
+        st.walls.append(Wall(w.GlobalId, w.Name, st.global_id, fp, z0, z1, parts, voids))
     for d in doors:
         st = storey_for(d)
         centre, line, depth, geom_w = _door_span(plan(d))

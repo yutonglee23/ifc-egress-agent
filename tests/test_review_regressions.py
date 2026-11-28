@@ -179,6 +179,32 @@ def test_grid_route_does_not_clip_a_door_jamb():
     assert LineString(result["geometry"]["coords"]).disjoint(solid)
 
 
+@pytest.mark.parametrize("kind, reachable", [("opening", True), ("raised", False), ("recess", False), ("window", False)])
+def test_only_floor_level_unfilled_through_openings_connect_rooms(office, tmp_path, kind, reachable):
+    model = ifcopenshell.open(str(office))
+    d = next(d for d in model.by_type("IfcDoor") if d.Name == "D01")
+    (filling,) = d.FillsVoids
+    opening = filling.RelatingOpeningElement
+    if kind == "window":
+        filling.RelatedBuildingElement = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWindow")
+    else:
+        model.remove(filling)
+    model.remove(d)
+    if kind == "raised":
+        loc = opening.ObjectPlacement.RelativePlacement.Location
+        x, y, z = loc.Coordinates
+        loc.Coordinates = (x, y, z + 0.4)
+    if kind == "recess":
+        opening.PredefinedType = "RECESS"
+    altered = tmp_path / f"{kind}.ifc"
+    model.write(altered)
+
+    results = check_file(altered)
+    room = next(s for s in results["storeys"][0]["spaces"] if s["name"] == "101")
+    assert (room["max_travel_m"] is not None) is reachable
+    assert all(d["name"] != "D01" for d in results["storeys"][0]["doors"])
+
+
 def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path):
     model = ifcopenshell.open(str(office))
     d1, d2 = [d for d in model.by_type("IfcDoor") if d.Name in ("D01", "D02")]
