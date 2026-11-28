@@ -1,7 +1,9 @@
 (() => {
   "use strict";
 
-  const { severity, number, formatMeasure, indexResults, locateFinding, travelLimit } = globalThis.Egress;
+  const {
+    severity, number, formatMeasure, indexResults, locateFinding, travelLimits, connectedExitCount,
+  } = globalThis.Egress;
   const get = (id) => document.getElementById(id);
   const ui = {
     inputs: get("inputs"),
@@ -219,12 +221,12 @@
     }
     if (!ui.tabs.hidden && activeTab) ui.floorPlan.setAttribute("aria-labelledby", activeTab.id);
     else ui.floorPlan.removeAttribute("aria-labelledby");
-    const exits = storey?.doors.filter((door) => door.is_exit).length;
+    const findings = state.index.byStorey.get(storey?.id) ?? [];
+    const exits = storey && connectedExitCount(storey, findings);
     get("storey-meta").textContent = storey
       ? `${storeyName(storey)} · ${exits} ${exits === 1 ? "exit" : "exits"}`
       : "No storeys reported";
-    const findings = state.index.byStorey.get(storey?.id) ?? [];
-    plan.setStorey(storey, findings, state.index.byElement, travelLimit(findings));
+    plan.setStorey(storey, findings, state.index.byElement, travelLimits(findings));
   }
 
   function openTab(tab) {

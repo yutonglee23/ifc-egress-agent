@@ -53,11 +53,19 @@
     return { storey, element: match?.storey === storey ? match?.element : undefined };
   }
 
-  function travelLimit(findings) {
+  function travelLimits(findings) {
     const limits = new Set(findings
       .filter((f) => f.rule_id === "travel_distance" && f.required?.unit === "m")
       .map((f) => f.required.value));
-    return limits.size === 1 ? [...limits][0] : null;
+    return [...limits].sort((a, b) => a - b);
+  }
+
+  function connectedExitCount(storey, findings) {
+    if (storey.exits_connected != null) return storey.exits_connected;
+    const disconnected = new Set(findings
+      .filter((f) => f.rule_id === "travel_distance" && f.severity === "data_issue")
+      .map((f) => f.element.global_id));
+    return storey.doors.filter((door) => door.is_exit && !disconnected.has(door.id)).length;
   }
 
   function boundsOf(points) {
@@ -126,13 +134,20 @@
     return field.values[row]?.[col] ?? null;
   }
 
+  function formatDistanceReading(field, point) {
+    const value = point ? distanceAt(field, point) : null;
+    if (value == null) return "—";
+    const approximate = field.cell_size > 0.25 ? "≈ " : "";
+    return `${approximate}${metres.format(value)} m`;
+  }
+
   function rasterRowToCanvas(row, rows) {
     // Grid row zero is at the bottom of the plan.
     return rows - 1 - row;
   }
 
-  function fieldScale(field, limit) {
-    let max = Math.max(1, limit ?? 0, field?.max_value ?? 0);
+  function fieldScale(field, limits) {
+    let max = Math.max(1, ...limits, field?.max_value ?? 0);
     for (const row of field?.values ?? []) {
       for (const value of row) max = Math.max(max, value ?? 0);
     }
@@ -179,9 +194,9 @@
   }
 
   const api = {
-    severity, number, metres, formatMeasure, indexResults, locateFinding, travelLimit,
+    severity, number, metres, formatMeasure, indexResults, locateFinding, travelLimits, connectedExitCount,
     boundsOf, centeredCamera, fitBounds, modelToScreen, screenToModel, zoomAt, panToBounds,
-    geometryPoints, distanceAt, rasterRowToCanvas, fieldScale, distanceColor, polygonAnchor,
+    geometryPoints, distanceAt, formatDistanceReading, rasterRowToCanvas, fieldScale, distanceColor, polygonAnchor,
   };
   if (typeof module === "object") module.exports = api;
   else globalThis.Egress = api;

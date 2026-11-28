@@ -4,9 +4,9 @@ import { test } from "node:test";
 import lib from "./lib.js";
 
 const {
-  boundsOf, distanceAt, distanceColor, fieldScale, fitBounds, formatMeasure,
-  geometryPoints, indexResults, locateFinding, modelToScreen, panToBounds, polygonAnchor,
-  rasterRowToCanvas, screenToModel, travelLimit, zoomAt,
+  boundsOf, connectedExitCount, distanceAt, distanceColor, fieldScale, fitBounds, formatDistanceReading,
+  formatMeasure, geometryPoints, indexResults, locateFinding, modelToScreen, panToBounds, polygonAnchor,
+  rasterRowToCanvas, screenToModel, travelLimits, zoomAt,
 } = lib;
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const bundled = read("./sample_results.json");
@@ -17,11 +17,11 @@ function near(actual, expected, tolerance = 1e-8) {
   actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) < tolerance));
 }
 
-for (const [results, limits] of [[bundled, [36, 18, 36, 36, 36]], [example, [20]]]) {
+for (const [results, limits] of [[bundled, [[36], [18], [36], [36], [36]]], [example, [[20]]]]) {
   test(`${results.model.file_name} has linkable findings and per-storey limits`, () => {
     const index = indexResults(results);
     assert.equal(index.findings.size, results.findings.length);
-    assert.deepEqual(results.storeys.map((s) => travelLimit(index.byStorey.get(s.id))), limits);
+    assert.deepEqual(results.storeys.map((s) => travelLimits(index.byStorey.get(s.id))), limits);
 
     const ordered = [...index.findings.values()];
     assert.ok(ordered.slice(0, results.summary.by_severity.fail).every((f) => f.severity === "fail"));
@@ -54,9 +54,9 @@ for (const [results, limits] of [[bundled, [36, 18, 36, 36, 36]], [example, [20]
       near(screenToModel(zoomAt(camera, anchor, camera.scale * 2), anchor), screenToModel(camera, anchor));
 
       const field = storey.distance_field;
-      const limit = travelLimit(index.byStorey.get(storey.id));
-      const max = fieldScale(field, limit);
-      assert.ok(max >= limit && max >= field.max_value);
+      const limits = travelLimits(index.byStorey.get(storey.id));
+      const max = fieldScale(field, limits);
+      assert.ok(limits.every((limit) => max >= limit) && max >= field.max_value);
       const values = new Set();
       for (let row = 0; row < field.rows; row += 1) {
         assert.equal(rasterRowToCanvas(row, field.rows), field.rows - 1 - row);
@@ -96,8 +96,7 @@ test("optional thresholds and geometry can be absent", () => {
   assert.deepEqual(locateFinding(index, noFootprint), { storey: floor, element: undefined });
   assert.deepEqual(geometryPoints(noFootprint.geometry), []);
   assert.deepEqual(geometryPoints({ type: "point", coords: [[1, 2]] }), []);
-  assert.equal(travelLimit([]), null);
-  assert.equal(travelLimit([noFootprint, { ...noFootprint, required: { value: 18, unit: "m" } }]), null);
+  assert.deepEqual(travelLimits([]), []);
   assert.equal(distanceAt(null, [1, 2]), null);
   assert.equal(formatMeasure({ value: null, unit: "mm" }), "Unavailable");
   assert.equal(formatMeasure({ value: 0, unit: "m", comparator: "<=" }), "≤ 0 m");
@@ -126,4 +125,35 @@ test("selecting an element changes only the pan needed to reveal its bounds", ()
   const offscreen = panToBounds(zoomed, [25, 3, 28, 5], 200, 120);
   assert.deepEqual(offscreen, { ...zoomed, x: -80 });
   assert.equal(panToBounds(offscreen, [25, 3, 28, 5], 200, 120), offscreen);
+});
+
+test("mixed travel limits are unique, sorted and included in the distance scale", () => {
+  const required = (value, unit = "m", rule_id = "travel_distance") => ({ rule_id, required: { value, unit } });
+  const findings = [required(36), required(18), required(18), required(850, "mm"), required(10, "m", "door_width")];
+  const limits = travelLimits(findings);
+  assert.deepEqual(limits, [18, 36]);
+  assert.equal(fieldScale({ values: [[24]] }, limits), 36);
+  assert.equal(fieldScale({ values: [[42.3]] }, limits), 43);
+});
+
+test("connected exit counts prefer the reported value and otherwise exclude travel data issues", () => {
+  const storey = { doors: [
+    { id: "connected", is_exit: true }, { id: "disconnected", is_exit: true }, { id: "internal", is_exit: false },
+  ] };
+  const findings = [
+    { rule_id: "travel_distance", severity: "data_issue", element: { global_id: "disconnected" } },
+    { rule_id: "door_width", severity: "data_issue", element: { global_id: "connected" } },
+  ];
+  assert.equal(connectedExitCount(storey, findings), 1);
+  assert.equal(connectedExitCount(storey, []), 2);
+  assert.equal(connectedExitCount({ ...storey, exits_connected: 0 }, findings), 0);
+  assert.equal(connectedExitCount({ ...storey, exits_connected: 2 }, findings), 2);
+});
+
+test("hover readings mark downsampled distances as approximate", () => {
+  const field = { origin: [0, 0], cell_size: 0.5, rows: 1, cols: 2, values: [[3.26, null]] };
+  assert.equal(formatDistanceReading(field, [0.1, 0.1]), "≈ 3.3 m");
+  assert.equal(formatDistanceReading({ ...field, cell_size: 0.25 }, [0.1, 0.1]), "3.3 m");
+  assert.equal(formatDistanceReading(field, [0.6, 0.1]), "—");
+  assert.equal(formatDistanceReading(field, null), "—");
 });

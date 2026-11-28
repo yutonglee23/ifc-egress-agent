@@ -111,15 +111,15 @@
               <p class="legend-title">Walking distance</p>
               <p id="legend-note" class="muted" hidden></p>
               <div id="distance-scale" class="distance-scale">
-                <div class="limit-track" id="limit-track">
-                  <span class="limit-marker" id="limit-marker"></span>
-                </div>
-                <div class="scale-ramp" id="scale-ramp"></div>
+                <div class="scale-ramp" id="scale-ramp" aria-hidden="true"></div>
                 <div class="scale-ends"><span>0 m</span><span id="scale-max"></span></div>
               </div>
             </div>
             <div class="symbol-key" aria-label="Plan symbols">
-              <span><i class="exit-key" aria-hidden="true"></i> Exit</span>
+              <span><i class="exit-key status-pass" aria-hidden="true"></i> Passing exit</span>
+              <span><i class="exit-key status-fail" aria-hidden="true"></i> Failing exit</span>
+              <span><i class="door-key status-warning" aria-hidden="true"></i> Warning door</span>
+              <span><i class="door-key status-data_issue" aria-hidden="true"></i> Data-issue door</span>
               <span><i class="unchecked-key" aria-hidden="true"></i> Not checked</span>
               <span><i class="fail-key" aria-hidden="true"></i> Failing room</span>
             </div>

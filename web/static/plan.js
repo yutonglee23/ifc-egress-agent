@@ -3,7 +3,7 @@ const PlanView = (() => {
 
   const {
     severity, metres, number, boundsOf, centeredCamera, fitBounds, modelToScreen,
-    screenToModel, zoomAt, panToBounds, geometryPoints, distanceAt, rasterRowToCanvas, fieldScale,
+    screenToModel, zoomAt, panToBounds, geometryPoints, formatDistanceReading, rasterRowToCanvas, fieldScale,
     distanceColor, polygonAnchor,
   } = globalThis.Egress;
   const svgNS = "http://www.w3.org/2000/svg";
@@ -74,10 +74,9 @@ const PlanView = (() => {
       this.scale = get("distance-scale");
       this.ramp = get("scale-ramp");
       this.scaleMax = get("scale-max");
-      this.limitTrack = get("limit-track");
-      this.limitMarker = get("limit-marker");
       this.legendNote = get("legend-note");
       this.heatToggle = get("show-heatmap");
+      this.showHeatmap = this.heatToggle.checked;
       this.pathToggle = get("show-paths");
       this.labelToggle = get("show-labels");
       this.fitButton = get("fit-plan");
@@ -85,7 +84,10 @@ const PlanView = (() => {
       this.ramp.style.backgroundImage = `linear-gradient(90deg, ${ramp
         .filter((_, i) => i % 17 === 0).map((color) => `rgb(${color.join(" ")})`).join(", ")})`;
       this.fitButton.addEventListener("click", () => this.fit());
-      this.heatToggle.addEventListener("change", () => this.queueDraw());
+      this.heatToggle.addEventListener("change", () => {
+        this.showHeatmap = this.heatToggle.checked;
+        this.queueDraw();
+      });
       this.pathToggle.addEventListener("change", () => {
         this.updateSelection();
         this.queueDraw();
@@ -115,7 +117,7 @@ const PlanView = (() => {
       new ResizeObserver(() => this.resize()).observe(this.view);
     }
 
-    setStorey(storey, findings, byElement, limit) {
+    setStorey(storey, findings, byElement, limits) {
       this.storey = storey;
       this.field = storey?.distance_field;
       this.finding = null;
@@ -132,10 +134,11 @@ const PlanView = (() => {
       this.empty.textContent = storey ? "No room, wall or door geometry on this storey." : "No storeys in this report.";
       this.fitButton.disabled = !storey;
       this.heatToggle.disabled = !this.field;
+      this.heatToggle.checked = Boolean(this.field && this.showHeatmap);
 
-      const max = fieldScale(this.field, limit);
+      const max = fieldScale(this.field, limits);
       this.raster = this.field ? makeRaster(this.field, max) : null;
-      this.updateLegend(limit, max);
+      this.updateLegend(limits, max);
       if (storey) {
         for (const room of storey.spaces) this.addRoom(room, byElement.get(room.id)?.[0]);
         for (const wall of storey.walls) {
@@ -148,21 +151,24 @@ const PlanView = (() => {
       this.fit();
     }
 
-    updateLegend(limit, max) {
+    updateLegend(limits, max) {
       this.scale.hidden = !this.field;
       const notes = [];
       if (!this.field) notes.push("No distance field on this storey.");
-      if (limit == null && this.storey) notes.push("No travel limit reported for this storey.");
-      if (!this.field && limit != null) notes.push(`Travel limit ${number.format(limit)} m.`);
+      if (limits.length) {
+        const values = limits.map((limit) => `${number.format(limit)} m`);
+        notes.push(`Travel ${limits.length === 1 ? "limit" : "limits"} · ${values.join(", ")}`);
+      } else if (this.storey) notes.push("No travel limit reported for this storey.");
       this.legendNote.textContent = notes.join(" ");
       this.legendNote.hidden = !notes.length;
       this.scaleMax.textContent = `${number.format(max)} m`;
-      this.limitTrack.hidden = limit == null;
-      if (limit == null) return;
-      this.limitTrack.style.setProperty("--limit-position", `${limit / max * 100}%`);
-      this.limitMarker.textContent = `${number.format(limit)} m limit`;
-      this.limitMarker.classList.toggle("align-end", limit / max > 0.72);
-      this.limitMarker.classList.toggle("align-start", limit / max < 0.28);
+      this.ramp.replaceChildren(...limits.map((limit) => {
+        const marker = document.createElement("span");
+        marker.className = "limit-marker";
+        marker.style.left = `${limit / max * 100}%`;
+        marker.title = `${number.format(limit)} m limit`;
+        return marker;
+      }));
     }
 
     addRoom(room, finding) {
@@ -441,8 +447,8 @@ const PlanView = (() => {
     }
 
     showCursor(point, info = "", unchecked = false) {
-      const value = point && this.camera && !unchecked ? distanceAt(this.field, screenToModel(this.camera, point)) : null;
-      this.cursor.textContent = `Walking distance · ${value == null ? "—" : `${metres.format(value)} m`}`;
+      const location = point && this.camera && !unchecked ? screenToModel(this.camera, point) : null;
+      this.cursor.textContent = `Walking distance · ${formatDistanceReading(this.field, location)}`;
       this.hover.textContent = info;
     }
   };
