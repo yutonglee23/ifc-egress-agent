@@ -23,7 +23,7 @@ import ifcopenshell.util.unit as uunit
 from mcp.server.mcpserver import MCPServer
 
 from egress.exits import candidates as exit_candidates
-from egress.ifc_edit import free_path, own_pset
+from egress.ifc_edit import own_pset, write_new_model
 from egress.ifc_loader import load_model
 from egress.report import build_results
 from egress.ruleset import load_ruleset
@@ -196,8 +196,6 @@ def apply_fixes(path: str, proposal_ids: list[str], confirm: bool = False, outpu
     out = Path(output_path).expanduser().resolve() if output_path else Path(key).with_suffix(".fixed.ifc")
     if str(out) == key:
         raise ValueError("Refusing to overwrite the original model; choose a different output_path.")
-    out = free_path(out)  # never replace an earlier output either
-
     model = ifcopenshell.open(key)
     to_model_units = 1 / (uunit.calculate_unit_scale(model) * 1000)  # mm -> model length unit
     for p in chosen:
@@ -207,7 +205,7 @@ def apply_fixes(path: str, proposal_ids: list[str], confirm: bool = False, outpu
         else:
             pset_name, prop = p["property"].split(".")
             ifcopenshell.api.pset.edit_pset(model, pset=own_pset(model, el, pset_name), properties={prop: p["new"]})
-    model.write(str(out))
+    out = write_new_model(model, out, next_free=True)
 
     before = _results.get(key) or _run(key)
     after = _run(str(out))

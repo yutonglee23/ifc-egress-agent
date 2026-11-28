@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import ifcopenshell
 import ifcopenshell.api.pset
@@ -22,10 +23,28 @@ def own_pset(model: ifcopenshell.file, el, name: str):
     return pset
 
 
-def free_path(path: Path) -> Path:
-    """path, or path with -2, -3 ... appended, whichever does not exist yet."""
+def write_new_model(model: ifcopenshell.file, path: Path, *, next_free: bool = False) -> Path:
+    """Write to a path claimed exclusively, optionally trying -2, -3, and so on."""
+    format = ifcopenshell.guess_format(path)
+    if format == ".ifcXML":
+        raise NotImplementedError("Writing .ifcXML files is not supported")
+    data = model.to_string().encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
     candidate, n = path, 2
-    while candidate.exists():
-        candidate = path.with_name(f"{path.stem}-{n}{path.suffix}")
-        n += 1
+    while True:
+        try:
+            output = candidate.open("xb")
+        except FileExistsError:
+            if not next_free:
+                raise
+            candidate = path.with_name(f"{path.stem}-{n}{path.suffix}")
+            n += 1
+        else:
+            break
+    with output:
+        if format == ".ifcZIP":
+            with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+                archive.writestr(candidate.with_suffix(".ifc").name, data)
+        else:
+            output.write(data)
     return candidate

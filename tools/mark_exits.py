@@ -17,7 +17,7 @@ import ifcopenshell
 import ifcopenshell.api.pset
 
 from egress.exits import candidates
-from egress.ifc_edit import own_pset
+from egress.ifc_edit import own_pset, write_new_model
 from egress.ifc_loader import load_model
 
 
@@ -38,13 +38,14 @@ def main() -> int:
     out = Path(a.write).resolve()
     if out == Path(a.model).resolve():
         raise SystemExit("Refusing to overwrite the input model.")
-    if out.exists():
-        raise SystemExit(f"{out} already exists; delete it or choose another name.")
     ifc = ifcopenshell.open(a.model)
     for _, c in found:
         door = ifc.by_guid(c["global_id"])
         ifcopenshell.api.pset.edit_pset(ifc, pset=own_pset(ifc, door, "Pset_DoorCommon"), properties={"FireExit": True})
-    ifc.write(str(out))
+    try:
+        write_new_model(ifc, out)
+    except FileExistsError:
+        raise SystemExit(f"{out} already exists; choose another name.") from None
     print(f"Marked {len(found)} doors as FireExit in {out}")
     return 0
 

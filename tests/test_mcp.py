@@ -48,3 +48,26 @@ def test_guard_rails(office):
     prop = m.propose_fix(str(office), door["global_id"], "Pset_DoorCommon.FireExit", "true", "test")
     with pytest.raises(ValueError, match="overwrite"):
         m.apply_fixes(str(office), [prop["id"]], confirm=True, output_path=str(office))
+
+
+def test_output_created_by_another_writer_is_never_overwritten(office, monkeypatch):
+    d = next(d for d in m.list_doors(str(office)) if d["name"] == "D05")
+    prop = m.propose_fix(str(office), d["global_id"], "OverallWidth", "800", "test")
+    output = office.with_suffix(".fixed.ifc")
+    other_writer = b"published by another writer"
+    output.write_bytes(other_writer)
+    exists = Path.exists
+    selected = False
+
+    def stale_exists(path):
+        # Simulate a check whose answer is stale by the time the writer opens the path.
+        nonlocal selected
+        if path == output and not selected:
+            selected = True
+            return False
+        return exists(path)
+
+    monkeypatch.setattr(Path, "exists", stale_exists)
+    result = m.apply_fixes(str(office), [prop["id"]], confirm=True)
+    assert output.read_bytes() == other_writer
+    assert Path(result["output_path"]).name == "office_l1.fixed-2.ifc"
