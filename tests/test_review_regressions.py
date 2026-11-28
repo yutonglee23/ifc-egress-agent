@@ -252,6 +252,40 @@ def test_unassigned_doors_and_spaces_are_data_issues(office, tmp_path):
     assert any("not in any storey" in warning for warning in result["model"]["warnings"])
 
 
+def test_door_width_quantity_in_decametres(office, tmp_path):
+    model = ifcopenshell.open(office)
+    d = next(d for d in model.by_type("IfcDoor") if d.Name == "D05")
+    qto = ifcopenshell.api.pset.add_qto(model, product=d, name="Qto_DoorBaseQuantities")
+    unit = model.create_entity("IfcSIUnit", UnitType="LENGTHUNIT", Prefix="DECA", Name="METRE")
+    qto.Quantities = [model.create_entity("IfcQuantityLength", Name="Width", Unit=unit, LengthValue=0.09)]
+    path = tmp_path / "decametres.ifc"
+    model.write(path)
+    (storey,) = load_model(path).storeys
+    result = next(d for d in storey.doors if d.name == "D05")
+    assert result.width_mm == pytest.approx(900)
+    assert result.width_source == "Qto_DoorBaseQuantities.Width"
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_space_area_quantity_in_square_centimetres(office, tmp_path, explicit):
+    model = ifcopenshell.open(office)
+    s = next(s for s in model.by_type("IfcSpace") if s.Name == "101")
+    s.Representation = None
+    qto = ifcopenshell.api.pset.add_qto(model, product=s, name="Qto_SpaceBaseQuantities")
+    unit = model.create_entity("IfcSIUnit", UnitType="AREAUNIT", Prefix="CENTI", Name="SQUARE_METRE")
+    if not explicit:
+        assignment = model.by_type("IfcProject")[0].UnitsInContext
+        assignment.Units = [u for u in assignment.Units if u.UnitType != "AREAUNIT"] + [unit]
+    qto.Quantities = [model.create_entity("IfcQuantityArea", Name="NetFloorArea",
+                                          Unit=unit if explicit else None, AreaValue=20000.0)]
+    path = tmp_path / "square_centimetres.ifc"
+    model.write(path)
+    (storey,) = load_model(path).storeys
+    result = next(s for s in storey.spaces if s.name == "101")
+    assert result.area_m2 == pytest.approx(2)
+    assert result.area_source == "Qto_SpaceBaseQuantities.NetFloorArea"
+
+
 def test_fills_voids_identifies_the_host_when_a_door_body_is_offset(office, tmp_path):
     model = ifcopenshell.open(str(office))
     exit_door = next(d for d in model.by_type("IfcDoor") if d.Name == "Exit North")

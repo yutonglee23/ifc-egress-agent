@@ -143,21 +143,6 @@ def largest_polygon(geom: BaseGeometry | None) -> Polygon | None:
     return max(polygon_parts(geom), key=lambda g: g.area, default=None)
 
 
-_SI_PREFIX = {None: 1.0, "MILLI": 1e-3, "CENTI": 1e-2, "DECI": 1e-1, "KILO": 1e3}
-
-
-def _unit_factor(unit, default: float) -> float:
-    """Factor to SI base units for an explicit IfcNamedUnit; the project default if none."""
-    if unit is None:
-        return default
-    if unit.is_a("IfcSIUnit"):
-        return _SI_PREFIX.get(unit.Prefix, 1.0)
-    if unit.is_a("IfcConversionBasedUnit"):
-        factor = unit.ConversionFactor
-        return float(factor.ValueComponent.wrappedValue) * _unit_factor(factor.UnitComponent, 1.0)
-    return default
-
-
 def _quantity(el, qto_name: str, names: tuple[str, ...], default_factor: float) -> tuple[float, str] | None:
     """A length or area quantity in SI units, honouring the quantity's own Unit when it has one."""
     for rel in getattr(el, "IsDefinedBy", None) or []:
@@ -171,7 +156,8 @@ def _quantity(el, qto_name: str, names: tuple[str, ...], default_factor: float) 
                 if q.Name == name and q.is_a() in ("IfcQuantityLength", "IfcQuantityArea"):
                     value = q[3]  # LengthValue / AreaValue
                     if value:
-                        return float(value) * _unit_factor(q.Unit, default_factor), f"{qto_name}.{name}"
+                        scale = uunit.get_unit_scale(q.Unit) if q.Unit is not None else default_factor
+                        return float(value) * scale, f"{qto_name}.{name}"
     return None
 
 
