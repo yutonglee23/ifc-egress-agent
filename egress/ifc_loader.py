@@ -25,6 +25,7 @@ from shapely.geometry.base import BaseGeometry
 
 WALL_TYPES = ("IfcWall", "IfcCurtainWall")  # IfcWallStandardCase is a subtype of IfcWall in IFC2X3/IFC4
 COUNTED_TYPES = ("IfcBuildingStorey", "IfcSpace", "IfcDoor", "IfcWall", "IfcOpeningElement", "IfcStair")
+PlanMesh = tuple[BaseGeometry | None, float, float]
 
 
 @dataclass
@@ -64,6 +65,7 @@ class Wall:
     footprint: BaseGeometry | None
     z_min: float | None = None  # world height range of the body, metres
     z_max: float | None = None
+    parts: list[PlanMesh] = field(default_factory=list)
 
 
 @dataclass
@@ -221,9 +223,9 @@ def _exit_reason(door) -> str | None:
     return None
 
 
-def _mesh_footprints(model: ifcopenshell.file, elements: list) -> dict[int, tuple[BaseGeometry | None, float, float]]:
+def _mesh_footprints(model: ifcopenshell.file, elements: list) -> dict[int, PlanMesh]:
     """Plan footprint and height range for many elements at once, keyed by entity id."""
-    out: dict[int, tuple[BaseGeometry | None, float, float]] = {}
+    out: dict[int, PlanMesh] = {}
     if not elements:
         return out
     settings = ifcopenshell.geom.settings()
@@ -241,6 +243,14 @@ def _mesh_footprints(model: ifcopenshell.file, elements: list) -> dict[int, tupl
             if not it.next():
                 break
     return out
+
+
+def _wall_parts(wall):
+    """Walk a wall's assembly without treating its doors or voids as solid parts."""
+    for part in uel.get_parts(wall):
+        if not (part.is_a("IfcDoor") or part.is_a("IfcFeatureElement")):
+            yield part
+            yield from _wall_parts(part)
 
 
 def load_model(path: str | Path) -> BuildingModel:
@@ -276,6 +286,10 @@ def load_model(path: str | Path) -> BuildingModel:
     def plan(el) -> BaseGeometry | None:
         return meshes.get(el.id(), (None, 0.0, 0.0))[0]
 
+    parts_by_wall = {w.id(): list(_wall_parts(w)) for w in walls if plan(w) is None}
+    part_elements = {part.id(): part for parts in parts_by_wall.values() for part in parts}
+    part_meshes = _mesh_footprints(model, list(part_elements.values()))
+
     unassigned: list[str] = []
 
     def storey_for(el) -> Storey:
@@ -302,7 +316,15 @@ def load_model(path: str | Path) -> BuildingModel:
     for w in walls:
         st = storey_for(w)
         fp, z0, z1 = meshes.get(w.id(), (None, None, None))
-        st.walls.append(Wall(w.GlobalId, w.Name, st.global_id, fp, z0, z1))
+        parts = []
+        for part in parts_by_wall.get(w.id(), []):
+            mesh = part_meshes.get(part.id())
+            if mesh and mesh[0] is not None:
+                parts.append(mesh)
+        if parts:
+            fp = shapely.union_all([part[0] for part in parts])
+            z0, z1 = min(part[1] for part in parts), max(part[2] for part in parts)
+        st.walls.append(Wall(w.GlobalId, w.Name, st.global_id, fp, z0, z1, parts))
     for d in doors:
         st = storey_for(d)
         centre, line, depth, geom_w = _door_span(plan(d))

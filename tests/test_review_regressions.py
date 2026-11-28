@@ -6,13 +6,15 @@ import sys
 from pathlib import Path
 
 import ifcopenshell
+import ifcopenshell.api.aggregate
 import ifcopenshell.api.pset
+import ifcopenshell.api.root
 import ifcopenshell.util.element as ue
 import pytest
 from shapely.geometry import LineString, box
 
 from egress import mcp_server as m
-from egress.ifc_loader import BuildingModel, Door, Space, Storey, Wall
+from egress.ifc_loader import BuildingModel, Door, Space, Storey, Wall, load_model
 from egress.report import build_results, check_file
 from egress.rules import door_width, travel_distance
 from egress.ruleset import load_ruleset
@@ -116,6 +118,35 @@ def test_results_do_not_change_when_the_building_is_moved_up(office, tmp_path):
     model.write(str(moved))
     dist = lambda r: {f["element"]["name"]: f["measured"]["value"] for f in r["findings"] if f["rule_id"] == "travel_distance"}
     assert dist(check_file(moved)) == dist(check_file(office))
+
+
+def test_wall_geometry_can_live_in_its_aggregated_parts(office, tmp_path):
+    model = ifcopenshell.open(str(office))
+    parent = next(w for w in model.by_type("IfcWall") if w.Name == "W-C1")
+    part = ifcopenshell.api.root.create_entity(model, ifc_class="IfcBuildingElementPart")
+    ifcopenshell.api.aggregate.assign_object(model, products=[part], relating_object=parent)
+    part.ObjectPlacement = parent.ObjectPlacement
+    part.Representation = parent.Representation
+    parent.Representation = None
+    assembled = tmp_path / "assembled.ifc"
+    model.write(assembled)
+
+    (storey,) = load_model(assembled).storeys
+    drawn_wall = next(w for w in storey.walls if w.global_id == parent.GlobalId)
+    assert drawn_wall.footprint.bounds == pytest.approx((0, 4.9, 24, 5.1))
+    assert (drawn_wall.z_min, drawn_wall.z_max) == pytest.approx((0, 3))
+    assert check_file(assembled)["summary"] == check_file(office)["summary"]
+
+
+def test_only_parts_intersecting_the_walking_band_block_routes():
+    a = box_room("A", "Room A", 0, 0, 5, 5)
+    b = box_room("B", "Room B", 5, 0, 10, 5)
+    low = box(4.9, 0, 5.1, 2)
+    high = box(4.9, 2, 5.1, 5)
+    assembled = Wall("W", None, "S1", low.union(high), 0, 3, [(low, 0, 3), (high, 2, 3)])
+    st = Storey("S1", "L1", 0.0, spaces=[a, b], walls=[assembled], doors=[door("E", (0, 3), "y", exit_=True)])
+    res = travel_distance.check_storey(st, TD)
+    assert sev(res.findings, "B") == "pass"
 
 
 def test_editing_a_shared_pset_changes_only_the_confirmed_door(office, tmp_path):

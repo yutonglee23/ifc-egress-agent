@@ -26,7 +26,7 @@ from egress.distance import DistanceField, geodesic_distance
 from egress.exits import candidates as exit_candidates
 from egress.exits import is_shaft, skip_reason
 from egress.findings import finding
-from egress.ifc_loader import Door, Storey, Wall, largest_polygon
+from egress.ifc_loader import Door, Storey, largest_polygon
 
 RULE_ID = "travel_distance"
 
@@ -80,13 +80,13 @@ def _opening(d: Door, cell: float):
     return LineString(d.line).buffer(reach, cap_style="flat")
 
 
-def _blocks(w: Wall, storey: Storey, p: dict[str, Any]) -> bool:
+def _blocks(z_min: float | None, z_max: float | None, storey: Storey, p: dict[str, Any]) -> bool:
     """A wall blocks walking only if its body occupies the walking band above this storey's floor.
     Bulkheads and wall segments of the storey above (often assigned to the lower storey) do not."""
-    if w.z_min is None or w.z_max is None or storey.elevation is None:
+    if z_min is None or z_max is None or storey.elevation is None:
         return True
     lo, hi = p.get("wall_block_band_m", [0.5, 1.5])
-    return w.z_min < storey.elevation + hi and w.z_max > storey.elevation + lo
+    return z_min < storey.elevation + hi and z_max > storey.elevation + lo
 
 
 def _limit(n_exits: int, p: dict[str, Any]) -> tuple[float, str]:
@@ -144,7 +144,9 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
     if tol > 0:
         floor = floor.buffer(tol / 2, join_style="mitre").buffer(-tol / 2, join_style="mitre")
     walk = grid.mask(floor)
-    walls = unary_union([w.footprint for w in storey.walls if w.footprint is not None and _blocks(w, storey, p)])
+    walls = unary_union([footprint for w in storey.walls
+                         for footprint, z_min, z_max in (w.parts or [(w.footprint, w.z_min, w.z_max)])
+                         if footprint is not None and _blocks(z_min, z_max, storey, p)])
     if not walls.is_empty:
         # A wall thinner than one cell would let cells on both sides touch; widen it by half a cell.
         walk &= ~grid.mask(walls.buffer(grid.cell / 2))
