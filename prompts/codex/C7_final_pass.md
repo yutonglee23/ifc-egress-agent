@@ -11,7 +11,8 @@ The "no exit doors are marked" data issue lists likely exits only inside its mes
 Some `fix_hint` texts say "ask the agent" / "let the agent propose", which confuses users of the web page (`docs/qa/ui_review.md`, issue #3). Rewrite them to work in both interfaces, e.g. "Mark the exit doors with Pset_DoorCommon.FireExit = true in the authoring tool; an AI agent connected through the MCP server can propose them for you to confirm (see README)." Update any test that asserts on the old text.
 
 ## 3. Regenerate derived files from the current code
-- `web/static/sample_results.json` ← results for `data/raw/tuwien_custom/CustomTestModel-EscapeRouteAnalysis-ZDB-v2.exits.ifc` (rebuild that file first with `tools/mark_exits.py ... --write`, after deleting the old one; it is outside the repo's tracked files).
+- `web/static/sample_results.json` ← results for the TU Wien model with exits marked: run `tools/mark_exits.py data\raw\tuwien_custom\CustomTestModel-EscapeRouteAnalysis-ZDB-v2.ifc --write data\raw\tuwien_custom\CustomTestModel-EscapeRouteAnalysis-ZDB-v2.exits.ifc` from the worktree root (the worktree's `data/` is git-ignored and writable; the main checkout's is not), then check that copy.
+- If git cannot write the worktree's index from your sandbox, package your commits as a git bundle as you did before and give its path.
 - `docs/img/dead_end_l1.png`, `docs/img/office_l1.png`, `docs/img/tuwien_floor0.png` ← `tools/plot_results.py` on fresh results (`tuwien_floor0` = storey index 1 of the TU Wien marked model).
 - Validate both sample JSON files against the schema.
 
