@@ -312,7 +312,11 @@
     state.selected = finding;
     plan.select(storey ? finding : null, match, true);
     renderFindings(true);
-    renderDetail();
+    const measures = renderDetail();
+    const panel = ui.detail.parentElement;
+    if (panel.getBoundingClientRect().top < 0 || measures.getBoundingClientRect().bottom > window.innerHeight) {
+      panel.scrollIntoView({ block: "start" });
+    }
   }
 
   function section(title, content) {
@@ -420,6 +424,7 @@
     button.addEventListener("click", () => copyId(id, status, code));
     tools.append(code, button, status);
     ui.detail.append(tools);
+    return measures;
   }
 
   ui.chooseFile.addEventListener("click", () => ui.ifcFile.click());
