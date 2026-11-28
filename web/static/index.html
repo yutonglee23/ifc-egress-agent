@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>IFC Egress Checker</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./lib.js"></script>
+  <script defer src="./plan.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <span class="brand-mark" aria-hidden="true">↗</span>
+      <div>
+        <h1>IFC Egress Checker</h1>
+        <p>Exit door widths and room-to-exit travel distances</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="input-panel panel" id="inputs" aria-label="Run an egress check">
+      <div class="upload-target" id="drop-zone">
+        <button type="button" class="button primary" id="choose-file" disabled>Upload IFC</button>
+        <span>or drop an .ifc file here</span>
+        <input type="file" id="ifc-file" accept=".ifc" hidden>
+      </div>
+      <form class="sample-form" id="sample-form">
+        <label for="sample">Sample model</label>
+        <div class="sample-controls">
+          <select id="sample" aria-describedby="sample-description" disabled>
+            <option value="">Loading samples…</option>
+          </select>
+          <button type="submit" class="button" id="check-sample" disabled>Check sample</button>
+        </div>
+        <div class="sample-description" id="sample-description" hidden></div>
+      </form>
+    </section>
+
+    <div class="notice demo-notice" id="demo-notice" hidden>
+      <strong>Demo data – back end not running</strong>
+      <span id="demo-help">Showing the bundled TU Wien results.</span>
+      <button type="button" class="button" id="choose-demo" hidden>Open sample_results.json</button>
+      <input type="file" id="demo-file" accept=".json,application/json" hidden>
+    </div>
+    <div class="notice progress-notice" id="progress" role="status" hidden>
+      <progress aria-label="Check in progress"></progress>
+      <span id="progress-text"></span>
+    </div>
+    <p class="notice error-notice" id="error" role="alert" hidden></p>
+    <noscript><p class="notice error-notice">Enable JavaScript to use the checker.</p></noscript>
+
+    <section class="panel report-summary" id="summary" aria-label="Check summary" hidden>
+      <div class="model-summary">
+        <p class="section-label">Checked model</p>
+        <h2 id="model-name"></h2>
+        <p class="model-meta" id="model-meta"></p>
+        <p class="ruleset" id="ruleset"></p>
+      </div>
+      <div class="severity-counts" id="severity-counts" aria-label="Findings by severity"></div>
+      <p class="verification" id="unverified" hidden><span aria-hidden="true">!</span> Thresholds not yet verified against the code.</p>
+    </section>
+
+    <div class="workspace" id="workspace" hidden>
+      <section class="panel plan-panel" aria-labelledby="plan-heading">
+        <div class="panel-heading">
+          <div>
+            <h2 id="plan-heading">Storey plan</h2>
+            <p id="storey-meta" class="muted"></p>
+          </div>
+          <button type="button" class="button fit-button" id="fit-plan">Fit plan</button>
+        </div>
+        <div class="storey-tabs" id="storey-tabs" role="tablist" aria-label="Storeys" hidden></div>
+        <div id="floor-plan" role="tabpanel" aria-label="Storey plan">
+          <div class="plan-toolbar">
+            <fieldset class="layers">
+              <legend class="sr-only">Plan layers</legend>
+              <label><input type="checkbox" id="show-heatmap" checked> Heatmap</label>
+              <label><input type="checkbox" id="show-paths" checked> Paths</label>
+              <label><input type="checkbox" id="show-labels" checked> Labels</label>
+            </fieldset>
+            <span class="plan-controls-hint">Scroll to zoom · Drag to pan</span>
+          </div>
+          <div class="plan-view" id="plan-view">
+            <canvas id="heatmap" aria-hidden="true"></canvas>
+            <svg id="overlay" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Plan geometry">
+              <defs>
+                <pattern id="unchecked-hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+                  <rect width="8" height="8" fill="#e6e9ee"></rect>
+                  <path d="M 0 0 V 8" stroke="#a1acb9" stroke-width="2"></path>
+                </pattern>
+              </defs>
+              <g id="rooms"></g>
+              <g id="walls" aria-hidden="true"></g>
+              <g id="routes"></g>
+              <g id="plan-selection" aria-hidden="true"></g>
+              <g id="room-labels" aria-hidden="true"></g>
+              <g id="doors"></g>
+            </svg>
+            <p class="plan-empty" id="plan-empty" hidden></p>
+          </div>
+          <div class="plan-status">
+            <output class="cursor-reading" id="cursor-reading" aria-live="off">Walking distance · —</output>
+            <span id="hover-info"></span>
+          </div>
+          <div class="plan-legend">
+            <div class="distance-legend">
+              <p class="legend-title">Walking distance</p>
+              <p id="legend-note" class="muted" hidden></p>
+              <div id="distance-scale" class="distance-scale">
+                <div class="limit-track" id="limit-track">
+                  <span class="limit-marker" id="limit-marker"></span>
+                </div>
+                <div class="scale-ramp" id="scale-ramp"></div>
+                <div class="scale-ends"><span>0 m</span><span id="scale-max"></span></div>
+              </div>
+            </div>
+            <div class="symbol-key" aria-label="Plan symbols">
+              <span><i class="exit-key" aria-hidden="true"></i> Exit</span>
+              <span><i class="unchecked-key" aria-hidden="true"></i> Not checked</span>
+              <span><i class="fail-key" aria-hidden="true"></i> Failing room</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="review-column" aria-label="Review findings">
+        <section class="panel findings-panel" aria-labelledby="findings-heading">
+          <div class="panel-heading">
+            <div>
+              <h2 id="findings-heading">Findings</h2>
+              <p class="muted" id="findings-count" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="filters">
+            <label for="rule-filter">Rule
+              <select id="rule-filter"></select>
+            </label>
+            <label for="severity-filter">Severity
+              <select id="severity-filter">
+                <option value="issues">Hide passes</option>
+                <option value="all">All severities</option>
+                <option value="fail">Fail</option>
+                <option value="warning">Warning</option>
+                <option value="data_issue">Data issue</option>
+                <option value="pass">Pass</option>
+              </select>
+            </label>
+          </div>
+          <ul class="findings-list" id="findings-list" aria-label="Matching findings"></ul>
+          <p class="empty-state" id="findings-empty" hidden></p>
+        </section>
+
+        <section class="panel detail-panel" aria-labelledby="detail-heading">
+          <div class="panel-heading">
+            <div>
+              <h2 id="detail-heading">Finding details</h2>
+            </div>
+          </div>
+          <div class="detail-body" id="finding-detail">
+            <p class="muted">Select a finding, room or door to review its details.</p>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
