@@ -26,5 +26,10 @@ Rewrite only what is now wrong or missing; keep the structure, voice and the aut
 ## 5. PROGRESS.md
 Update the status table and the author's to-do list to match.
 
+## 6. Licence (the author chose MIT)
+- Add `LICENSE` with the standard MIT text, `Copyright (c) 2026 Yutong Li`.
+- Add `license = "MIT"` (and `license-files = ["LICENSE"]` if the build backend accepts it; check with a build dry run or by reading hatchling's docs installed in the venv) to `pyproject.toml`.
+- Add a short "Licence" section at the end of the README: the code is MIT; the open IFC models keep their own licences and are fetched, not redistributed (point to the Credits section); `docs/qa/img` figures derived from those models carry the attributions given under them.
+
 ## Done means
 All Python tests and `node web/static/lib.test.mjs` pass; both sample JSON files validate; in your final message list the commits and every README statement you were unsure about.
