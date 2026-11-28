@@ -91,19 +91,19 @@ A second review of those fixes found two of the ten P1/P2 items complete and eig
 
 | C6 commit | Fix |
 |---|---|
-| `54acc4c` | Keep small space fragments and fail isolated parts with walkable cells. |
-| `c2d75e0` | Apply each connected area's own limit and report the worst ratio. |
-| `f451e56` | Cut a doorway only into its linked or geometrically intersecting host walls. |
-| `2d0699c` | Keep lift shafts blocked after adding doorways, including overlapping space footprints. |
-| `aa9ee8b` | Derive unplaced storey heights from space geometry in world coordinates. |
-| `7eb2fef` | Apply the occupant lower bound before every possible width pass. |
-| `67e291d` | Detect and unshare property sets used through separate IFC relationships. |
-| `7c14e7e` | Claim output paths exclusively so concurrent writes cannot overwrite one another. |
-| `4effed5` | Report unassigned doors and spaces and include the loader's warnings. |
-| `55e37a8` | Apply full SI unit scales to IFC quantities, including squared prefixes for area. |
-| `ea77db0` | Version MCP findings and edits by IFC content hash and refresh reports for changed files. |
-| `8f85a18` | Reject an oversized declared upload before parsing multipart data and return readable file-write errors. |
-| `19570c1` | Export multipart space outlines and the number of connected exits on each storey. |
+| `587b5f4` | Keep small space fragments and fail isolated parts with walkable cells. |
+| `0a51ae0` | Apply each connected area's own limit and report the worst ratio. |
+| `e47096e` | Cut a doorway only into its linked or geometrically intersecting host walls. |
+| `5b27c4c` | Keep lift shafts blocked after adding doorways, including overlapping space footprints. |
+| `665a763` | Derive unplaced storey heights from space geometry in world coordinates. |
+| `c63d375` | Apply the occupant lower bound before every possible width pass. |
+| `e1b673f` | Detect and unshare property sets used through separate IFC relationships. |
+| `47d1f38` | Claim output paths exclusively so concurrent writes cannot overwrite one another. |
+| `7b27ef1` | Report unassigned doors and spaces and include the loader's warnings. |
+| `fee5a6c` | Apply full SI unit scales to IFC quantities, including squared prefixes for area. |
+| `a33afbb` | Version MCP findings and edits by IFC content hash and refresh reports for changed files. |
+| `f9949bf` | Reject an oversized declared upload before parsing multipart data and return readable file-write errors. |
+| `7caf64b` | Export multipart space outlines and the number of connected exits on each storey. |
 
 The web page now shows mixed travel limits and multipart room outlines. A heatmap can still be downsampled, so nearby cells can share an approximate hover reading. Uploads without a `Content-Length` header can reach the multipart parser before the file-size check.
 

@@ -1,7 +1,7 @@
 # Review R2 (Codex, read-only): the review fixes and the web front end
 
 You reviewed this repository before (`prompts/codex/R1_review.md`; your findings and the fixes are summarised in README.md under "An independent review by a second model..."). Since then:
-- commit `cd21ec9` fixed the R1 findings, with regression tests in `tests/test_review_regressions.py`;
+- commit `f8cc24f` fixed the R1 findings, with regression tests in `tests/test_review_regressions.py`;
 - `web/static/` (index.html, app.js, plan.js, lib.js, style.css) was added: the browser front end that renders the results JSON (`contracts/results.schema.json`) from `web/app.py`.
 
 Do not modify any file. Run whatever read-only commands you need (tests, the checker on `samples/synthetic/*.ifc`, small Python or Node snippets in memory).

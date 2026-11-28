@@ -2,7 +2,7 @@
 
 > Paths in this review were made repository-relative before publication; line numbers refer to the version that was reviewed.
 
-Prompt: [prompts/codex/R2_review.md](../../prompts/codex/R2_review.md). Reviewed the fixes for R1 (cd21ec9) and the web front end. Unedited output.
+Prompt: [prompts/codex/R2_review.md](../../prompts/codex/R2_review.md). Reviewed the fixes for R1 (f8cc24f) and the web front end. Unedited output.
 
 R1 的 10 项 P1/P2 中，**2 项已修复，8 项部分修复**。仍能复现疏散距离和门宽的假通过，也能复现 MCP 修改未经确认的门。前端没有发现可执行的 IFC 名称或消息注入点。上传接口的 50 MB 限制在 multipart 解析之后才生效。
 

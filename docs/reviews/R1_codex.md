@@ -2,7 +2,7 @@
 
 > Paths in this review were made repository-relative before publication; line numbers refer to the version that was reviewed.
 
-Prompt: [prompts/codex/R1_review.md](../../prompts/codex/R1_review.md). Reviewed commit f88a173. Unedited output; file links point to the reviewer's local checkout.
+Prompt: [prompts/codex/R1_review.md](../../prompts/codex/R1_review.md). Reviewed commit ce111fa. Unedited output; file links point to the reviewer's local checkout.
 
 ## 1. 正确性问题
 
@@ -44,4 +44,4 @@ Prompt: [prompts/codex/R1_review.md](../../prompts/codex/R1_review.md). Reviewed
 2. **交付一个从 Quick start 打开就能用的样例页。** 用仓库内的单出口合成 IFC 首屏展示一条超限路径，点击后能看到实测值、限值和条文。切到公开原始模型时，把缺出口证据的空间清楚画成未完成检查。给 `GET /` 和从平面点进 finding 的流程加冒烟测试。
 3. **把 MCP 演示限定在可核实的数据纠正。** 用一扇已核实但漏标的出口门，演示证据、属性差异、确认、新文件、重检。验收时比对前后 IFC，验证变化只落在获批的元素和属性上。这样也能清楚交代修改 `OverallWidth` 与实际加宽门洞之间的区别。
 
-审查基于 `f88a173` 和当前工作树，未修改文件。9 个规则单测通过；两份合成 IFC、三份公开原始 IFC 和一份已有的 TU Wien 标记版本均只读复跑，输出通过当前 JSON Schema 校验。带临时文件写入的完整测试套件和实际 MCP 落盘流程未执行。
+审查基于 `ce111fa` 和当前工作树，未修改文件。9 个规则单测通过；两份合成 IFC、三份公开原始 IFC 和一份已有的 TU Wien 标记版本均只读复跑，输出通过当前 JSON Schema 校验。带临时文件写入的完整测试套件和实际 MCP 落盘流程未执行。

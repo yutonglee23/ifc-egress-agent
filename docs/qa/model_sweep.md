@@ -17,7 +17,7 @@ Every checker run produced a JSON report. The longest finished in 16.7 s. The Di
 
 ## Assembly walls missing from the plan
 
-The TU Wien real-world report initially had six wall polygons on OG1 and 109 passes across the model. In the IFC, for example, wall `#181024` has an axis representation and an `IfcRelAggregates` relationship whose parts carry the solid geometry. On EG the corresponding wall `#54160` aggregates insulation `#54212` and gypsum board `#54267` and `#54319`. DigitalHub curtain wall `#169081` likewise has no direct body and aggregates glazing, mullions and doors. The loader now recovers wall geometry from the parts where the parent has no usable footprint. The routing mask tests each part's height against the walking band. All wall entities in the two affected files then had a footprint. Commit `692219e`. [buildingSMART IFC wall decomposition](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcWall.html)
+The TU Wien real-world report initially had six wall polygons on OG1 and 109 passes across the model. In the IFC, for example, wall `#181024` has an axis representation and an `IfcRelAggregates` relationship whose parts carry the solid geometry. On EG the corresponding wall `#54160` aggregates insulation `#54212` and gypsum board `#54267` and `#54319`. DigitalHub curtain wall `#169081` likewise has no direct body and aggregates glazing, mullions and doors. The loader now recovers wall geometry from the parts where the parent has no usable footprint. The routing mask tests each part's height against the walking band. All wall entities in the two affected files then had a footprint. Commit `6d3f013`. [buildingSMART IFC wall decomposition](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcWall.html)
 
 ![Before and after loading assembled walls on OG1](img/sweep_tuwien_realworld_og1.png)
 
@@ -25,7 +25,7 @@ The TU Wien real-world report initially had six wall polygons on OG1 and 109 pas
 
 ## DigitalHub toilet stalls reported unreachable
 
-Eight toilet rooms on E00_OKRD and E01_OKRD had partly unreachable areas. Wall `#222108` has three 700 mm wide unfilled openings `#222292`, `#222336` and `#222379` at 0.00–2.00 m. The room body `#3782` starts at 0.00 m while the storey datum is −0.15 m. The checker disables automatic wall void subtraction and previously reopened only filled doors, so all three stall entrances disappeared. The fix uses floor-level unfilled openings from their host relationships, checks the opening against the nearby space floor and the existing walking band, and exposes the resulting gaps in the plan. All eight toilet-room failures became passes. Commit `22d0311`. [buildingSMART IfcOpeningElement](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcOpeningElement.html)
+Eight toilet rooms on E00_OKRD and E01_OKRD had partly unreachable areas. Wall `#222108` has three 700 mm wide unfilled openings `#222292`, `#222336` and `#222379` at 0.00–2.00 m. The room body `#3782` starts at 0.00 m while the storey datum is −0.15 m. The checker disables automatic wall void subtraction and previously reopened only filled doors, so all three stall entrances disappeared. The fix uses floor-level unfilled openings from their host relationships, checks the opening against the nearby space floor and the existing walking band, and exposes the resulting gaps in the plan. All eight toilet-room failures became passes. Commit `25735dd`. [buildingSMART IfcOpeningElement](https://standards.buildingsmart.org/IFC/DEV/IFC4_3/HTML/lexical/IfcOpeningElement.html)
 
 ![DigitalHub toilet-stall distance field before and after the opening fix](img/sweep_rwth_stalls.png)
 
@@ -33,7 +33,7 @@ Eight toilet rooms on E00_OKRD and E01_OKRD had partly unreachable areas. Wall `
 
 ## Reported path cut across a wall corner
 
-On TU Wien custom Floor 0, the polyline for space `#35461` crossed about 0.10 m of wall `#44728` near x = 6.1 m and y = −2.8 m. The original grid path cleared the wall. The one-cell Douglas–Peucker tolerance removed the turn when serializing the path. The report now removes collinear points only. Duplex Level 1 and Smiley West upper-floor routes showed the same mechanism. Commit `e5705bc`.
+On TU Wien custom Floor 0, the polyline for space `#35461` crossed about 0.10 m of wall `#44728` near x = 6.1 m and y = −2.8 m. The original grid path cleared the wall. The one-cell Douglas–Peucker tolerance removed the turn when serializing the path. The report now removes collinear points only. Duplex Level 1 and Smiley West upper-floor routes showed the same mechanism. Commit `54b2983`.
 
 ![Floor 0 path before and after preserving the turn](img/sweep_tuwien_custom_corner.png)
 
@@ -41,15 +41,15 @@ On TU Wien custom Floor 0, the polyline for space `#35461` crossed about 0.10 m 
 
 ## Grid moves clipped door jambs
 
-On DigitalHub E01_OKRD a path for space `#6391` cut about 0.10 m of wall `#194092` near door `#197864` even in the unsimplified grid path. The cell-centre tests accepted a diagonal move that crossed solid wall between cells near the edge of a re-opened door span. The graph now tests each accepted segment against the solid wall footprint with doorway areas removed. A synthetic jamb case reproduces the original crossing. Commit `879ff76`.
+On DigitalHub E01_OKRD a path for space `#6391` cut about 0.10 m of wall `#194092` near door `#197864` even in the unsimplified grid path. The cell-centre tests accepted a diagonal move that crossed solid wall between cells near the edge of a re-opened door span. The graph now tests each accepted segment against the solid wall footprint with doorway areas removed. A synthetic jamb case reproduces the original crossing. Commit `73b308f`.
 
 ## A marked door served only an excluded area
 
-TU Wien real-world EG door `#141870` has `FireExit=false` and `IsExternal=true`. Its nearest space, `#145630` (`Müll`), is flagged external, roughly 0.03 m away in plan. The nearest eligible interior footprint is about 1.52 m away. The doorway and excluded floor formed an isolated island, which previously received a distance field. The checker now requires an exit's component to contain a walkable cell inside an eligible space. This door produces a travel-distance data issue. Commit `b0b9b33`.
+TU Wien real-world EG door `#141870` has `FireExit=false` and `IsExternal=true`. Its nearest space, `#145630` (`Müll`), is flagged external, roughly 0.03 m away in plan. The nearest eligible interior footprint is about 1.52 m away. The doorway and excluded floor formed an isolated island, which previously received a distance field. The checker now requires an exit's component to contain a walkable cell inside an eligible space. This door produces a travel-distance data issue. Commit `a5b890e`.
 
 ## Failure paths appeared on other storeys
 
-The TU Wien custom marked copy showed Floor 0 dashed failure routes over Floor 1, Floor 2 and Floor 3. The plotting tool iterated the file-wide finding list after selecting a storey. The tool now filters findings, paths, counts and displayed limits by storey. Commit `f19b166`.
+The TU Wien custom marked copy showed Floor 0 dashed failure routes over Floor 1, Floor 2 and Floor 3. The plotting tool iterated the file-wide finding list after selecting a storey. The tool now filters findings, paths, counts and displayed limits by storey. Commit `e8dc134`.
 
 ## Unmarked exits and author-supplied exterior flags
 
