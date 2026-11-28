@@ -14,16 +14,13 @@ client = TestClient(app)
 
 def test_samples_listed_and_checkable():
     ids = [s["id"] for s in client.get("/api/samples").json()]
-    if "dead_end_l1" not in ids:
-        pytest.skip("synthetic samples not generated")
+    assert "dead_end_l1" in ids
     r = client.post("/api/check/sample/dead_end_l1")
     assert r.status_code == 200 and r.json()["summary"]["by_severity"]["fail"] >= 1
 
 
 def test_upload_ifc():
     path = ROOT / "samples" / "synthetic" / "dead_end_l1.ifc"
-    if not path.exists():
-        pytest.skip("synthetic samples not generated")
     with path.open("rb") as fh:
         r = client.post("/api/check", files={"file": (path.name, fh, "application/octet-stream")})
     assert r.status_code == 200 and r.json()["model"]["file_name"] == path.name

@@ -12,8 +12,8 @@ rules:
   door_width:
     title: Exit door clear width
     description: >-
-      Each exit door must be at least the width Table B2 requires for the occupant capacity it serves,
-      and never less than 750 mm (B13.4). Occupant capacity of a storey = total space area / occupancy
+      Where a Table B2 band applies (more than 3 occupants), each exit door must meet the width for
+      that band and be at least 750 mm wide (B13.4). Occupant capacity of a storey = total space area / occupancy
       factor (Table B1). Doors count as exits when Pset_DoorCommon.FireExit or IsExternal is true.
     parameters:
       occupancy_factor_m2_per_person: 9      # Table B1, 4a Offices (B4.1; printed p.25, PDF p.34)
@@ -45,9 +45,10 @@ rules:
   travel_distance:
     title: Room-to-exit travel distance
     description: >-
-      From the most remote point of each space, the walking distance to the centre of the nearest exit door
-      on the same storey must not exceed the limit: 18 m where the storey has a single exit (the whole route is
-      a deadend, B11.2(c)(i)), 36 m where it has two or more exits (B11.3(a)(iii)).
+      In each connected area of a space, measure the walking distance from its most remote point to the
+      centre of the nearest exit door on the same storey. The exits serving that connected area set the limit.
+      One exit gives an 18 m limit (the whole route is a deadend, B11.2(c)(i)). Two or more exits give a 36 m
+      overall limit (B11.3(a)(iii)).
     parameters:
       max_deadend_m: 18                      # B11.2(c)(i), all other use classifications (printed p.37, PDF p.46)
       max_travel_two_or_more_exits_m: 36     # B11.3(a)(iii), no balcony approach (printed p.38, PDF p.47)

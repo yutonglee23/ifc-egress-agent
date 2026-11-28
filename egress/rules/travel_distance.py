@@ -269,6 +269,10 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
                                fix_hint="Check that the space has a door and that the door sits in the wall between the two spaces."))
             continue
 
+        distances = field.dist[reach]
+        reachable_max = float(distances.max())
+        max_travel[s.global_id] = round(reachable_max, 1)
+
         # Only wall-edge cells get a rasterisation tolerance. An entire polygon part
         # with walkable cells and no route fails even if every cell touches an edge.
         lost_m2 = float(lost.sum() * cell_area)
@@ -282,8 +286,6 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
                     outline = {"type": "polygon", "coords": _ring(part)}
                     break
         if isolated_part is not None or lost_m2 > sliver_limit or (lost & interior).any():
-            max_travel[s.global_id] = None
-            reachable_max = float(field.dist[reach].max())
             out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(deadend_limit, "m", "<="), geometry=outline,
                                message=(f"About {lost_m2:.1f} m² of {label} has no walking route to any exit "
                                         f"(the reachable part is at most {reachable_max:.1f} m away). Either part of the space is cut off, or a door is missing from the model."),
@@ -292,7 +294,6 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
 
         rows, cols = np.nonzero(reach)
         labels = field.component[reach]
-        distances = field.dist[reach]
         areas = []
         for component in np.unique(labels):
             limit, why = _limit(len(exits_in[component]), p)
@@ -302,7 +303,6 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
         # A shorter route can be worse when its area has fewer exits and a tighter limit.
         dmax, limit, why, farthest = max(areas, key=lambda area: (area[0] / area[1], area[0]))
         r, c = rows[farthest], cols[farthest]
-        max_travel[s.global_id] = round(dmax, 1)
         pts = [grid.xy(rr, cc) for rr, cc in field.path_to_source(r, c)]
         # Remove collinear points only. A tolerance can shortcut a turn around a wall.
         geometry = ({"type": "path", "coords": [list(xy) for xy in LineString(pts).simplify(0).coords]}

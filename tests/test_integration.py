@@ -19,8 +19,6 @@ SCHEMA = json.loads((ROOT / "contracts" / "results.schema.json").read_text(encod
 def office(tmp_path_factory) -> Path:
     """Build office_l1.ifc from its JSON layout in a temp dir (same layout as the contract example)."""
     src = ROOT / "samples" / "synthetic" / "office_l1.json"
-    if not src.exists():
-        pytest.skip("synthetic layout not generated yet")
     tmp = tmp_path_factory.mktemp("ifc")
     shutil.copy(src, tmp / src.name)
     subprocess.run([sys.executable, str(ROOT / "tools" / "make_test_ifc.py"), str(tmp / src.name)], check=True)
@@ -38,6 +36,18 @@ def by_name(results, rule_id):
 
 def test_results_match_contract(results):
     jsonschema.validate(results, SCHEMA)
+
+
+@pytest.mark.parametrize("geometry", [
+    {"type": "point", "coords": [[0, 0], [1, 1]]},
+    {"type": "path", "coords": []},
+    {"type": "polygon", "coords": [[0, 0], [1, 1]]},
+])
+def test_contract_rejects_invalid_finding_geometry(results, geometry):
+    finding = {**results["findings"][0], "geometry": geometry}
+    with pytest.raises(jsonschema.ValidationError) as exc:
+        jsonschema.validate({**results, "findings": [finding]}, SCHEMA)
+    assert list(exc.value.absolute_path)[:3] == ["findings", 0, "geometry"]
 
 
 def test_door_width_findings(results):

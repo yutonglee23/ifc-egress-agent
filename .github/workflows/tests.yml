@@ -20,5 +20,7 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --locked
-      - name: Run tests
+      - name: Run Python tests
         run: uv run pytest -q
+      - name: Run front-end tests
+        run: node web/static/lib.test.mjs

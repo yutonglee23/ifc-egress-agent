@@ -22,7 +22,7 @@ Thresholds come from Hong Kong's *Code of Practice for Fire Safety in Buildings 
 Requires [uv](https://docs.astral.sh/uv/). No API key is needed for the checker or the web page.
 
 ```bash
-git clone <this repo> && cd ifc-egress-agent
+git clone https://github.com/yutonglee23/ifc-egress-agent.git && cd ifc-egress-agent
 uv sync
 uv run python tools/fetch_samples.py          # optional: six open IFC models into data/raw/
 
@@ -32,7 +32,7 @@ uv run uvicorn web.app:app --port 8000        # open http://localhost:8000
 # CLI exit codes for a completed report: 1 = any fail, 2 = data issues without fails, 0 = neither
 uv run python -m egress.report samples/synthetic/dead_end_l1.ifc -o results.json
 
-uv run pytest                                # 70 Python tests, run by CI on Linux and Windows
+uv run pytest                                # Python tests, run by CI on Linux and Windows
 node web/static/lib.test.mjs                  # 14 front-end tests (requires Node.js)
 ```
 
@@ -131,7 +131,7 @@ The web page now shows mixed travel limits and multipart room outlines. A heatma
 
 ## How this was built
 
-The test asks for code **and prompts**. The project keeps its AI task prompts in [`prompts/`](prompts/), and each commit is prefixed with the tool that wrote it (`[claude]`, `[codex]`, `[antigravity]` or `[human]`).
+The test asks for code **and prompts**. See the [prompt index](prompts/README.md) for the AI task prompts. Each commit is prefixed with the tool that wrote it (`[claude]`, `[codex]`, `[antigravity]` or `[human]`).
 
 | Who | What |
 |---|---|
@@ -156,6 +156,8 @@ The six open IFC models keep the licences listed below. [Sample manifest and dow
 - TU Wien Research Data's custom and real-world escape-route test models (CC BY 4.0). [Custom model](https://doi.org/10.48436/a185k-86v39), [real-world model](https://doi.org/10.48436/wzp90-dmf60)
 - RWTH Aachen University, E3D, DigitalHub (MIT). [DigitalHub](https://github.com/RWTH-E3D/DigitalHub)
 
+See [Attribution](ATTRIBUTION.md) for the source credits and changes for each TU Wien-derived asset.
+
 ## Licence
 
-The code is released under the [MIT Licence](LICENSE). The open IFC models keep their own licences and are fetched from the sources listed in [Credits](#credits). The repository does not redistribute those IFC files. Figures in `docs/qa/img` derived from those models carry the attributions given with the figures where they are published.
+The code is released under the [MIT Licence](LICENSE). The open IFC models keep their own licences and are fetched from the sources listed in [Credits](#credits). The repository does not redistribute those IFC files. Licences for the TU Wien-derived results and figures are listed in [Attribution](ATTRIBUTION.md). The DigitalHub sweep figure carries its attribution in the [six-model sweep](docs/qa/model_sweep.md).

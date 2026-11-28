@@ -2,8 +2,16 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-# downloaded third-party files (samples and code PDFs) are fetched by script, not committed unless the licence allows
-data/raw/
+# Local model downloads, generated results and edited IFCs
+/data/
+/results.json
 outputs/
+*.ifc
+!/samples/synthetic/*.ifc
+*.fixed*.ifc
 *.ifc.bak
 .env
+.env.*
+*.bundle
+/.worktrees/
+/.claude/worktrees/
