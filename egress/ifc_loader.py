@@ -291,10 +291,9 @@ def load_model(path: str | Path) -> BuildingModel:
     area_scale = uunit.calculate_unit_scale(model, "AREAUNIT")
 
     def world_z(s) -> float | None:
-        """Storey floor height in the same world frame as the geometry (Elevation alone can be relative)."""
         if s.ObjectPlacement is not None:
             return float(ifcopenshell.util.placement.get_local_placement(s.ObjectPlacement)[2][3]) * scale
-        return float(s.Elevation) * scale if s.Elevation is not None else None
+        return None
 
     storeys = {s.GlobalId: Storey(s.GlobalId, s.Name, world_z(s)) for s in model.by_type("IfcBuildingStorey")}
     if not storeys:
@@ -337,6 +336,11 @@ def load_model(path: str | Path) -> BuildingModel:
             area, src = (q[0], q[1]) if q else (None, None)
         st.spaces.append(Space(sp.GlobalId, sp.Name, getattr(sp, "LongName", None), st.global_id,
                                fp, external, area, src, meshes[sp.id()][1] if fp is not None else None))
+    for st in storeys.values():
+        if st.elevation is None:
+            # Elevation can be relative to the building. Use the space bodies' world
+            # heights so the floor and the walls are compared in the same frame.
+            st.elevation = min((s.z_min for s in st.spaces if s.z_min is not None), default=None)
     for w in walls:
         st = storey_for(w)
         fp, z0, z1 = meshes.get(w.id(), (None, None, None))

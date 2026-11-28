@@ -201,6 +201,22 @@ def test_results_do_not_change_when_the_building_is_moved_up(office, tmp_path):
     assert dist(check_file(moved)) == dist(check_file(office))
 
 
+def test_storey_without_placement_uses_the_world_height_of_its_spaces(tmp_path):
+    source = ROOT / "samples" / "synthetic" / "dead_end_l1.ifc"
+    model = ifcopenshell.open(source)
+    (storey_entity,) = model.by_type("IfcBuildingStorey")
+    storey_entity.ObjectPlacement = None
+    storey_entity.Elevation = 0.0
+    loc = model.by_type("IfcBuilding")[0].ObjectPlacement.RelativePlacement.Location
+    loc.Coordinates = (0.0, 0.0, 100.0)
+    moved = tmp_path / "moved_without_storey_placement.ifc"
+    model.write(moved)
+
+    (storey,) = load_model(moved).storeys
+    assert storey.elevation == pytest.approx(100)
+    assert check_file(moved)["findings"] == check_file(source)["findings"]
+
+
 def test_fills_voids_identifies_the_host_when_a_door_body_is_offset(office, tmp_path):
     model = ifcopenshell.open(str(office))
     exit_door = next(d for d in model.by_type("IfcDoor") if d.Name == "Exit North")
