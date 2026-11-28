@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# downloaded third-party files (samples and code PDFs) are fetched by script, not committed unless the licence allows
+data/raw/
+outputs/
+*.ifc.bak
+.env
