@@ -1,0 +1,228 @@
+"""Read the parts of an IFC model that the egress rules need.
+
+Everything downstream works on plain dataclasses and shapely geometry in metres,
+so the rules never touch IfcOpenShell directly and can be tested on hand-made data.
+Plan geometry comes from each element's tessellated body projected onto XY, which
+works for extrusions and B-reps alike.
+"""
+
+from __future__ import annotations
+
+import multiprocessing
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import ifcopenshell
+import ifcopenshell.geom
+import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement
+import ifcopenshell.util.unit as uunit
+import numpy as np
+import shapely
+from shapely.geometry import MultiPoint, Polygon
+from shapely.geometry.base import BaseGeometry
+
+WALL_TYPES = ("IfcWall", "IfcCurtainWall")  # IfcWallStandardCase is a subtype of IfcWall in IFC2X3/IFC4
+COUNTED_TYPES = ("IfcBuildingStorey", "IfcSpace", "IfcDoor", "IfcWall", "IfcOpeningElement", "IfcStair")
+
+
+@dataclass
+class Door:
+    global_id: str
+    name: str | None
+    storey_id: str | None
+    position: tuple[float, float] | None  # centre of the opening in plan
+    line: list[tuple[float, float]] | None  # opening span along the wall
+    depth_m: float | None  # door thickness across the wall
+    width_mm: float | None  # from OverallWidth or Qto_DoorBaseQuantities.Width
+    width_source: str | None
+    geometry_width_mm: float | None  # long side of the plan footprint, for information only
+    is_exit: bool
+    exit_reason: str | None
+
+
+@dataclass
+class Space:
+    global_id: str
+    name: str | None
+    long_name: str | None
+    storey_id: str | None
+    footprint: Polygon | None
+
+
+@dataclass
+class Wall:
+    global_id: str
+    name: str | None
+    storey_id: str | None
+    footprint: BaseGeometry | None
+
+
+@dataclass
+class Storey:
+    global_id: str
+    name: str | None
+    elevation: float | None
+    spaces: list[Space] = field(default_factory=list)
+    doors: list[Door] = field(default_factory=list)
+    walls: list[Wall] = field(default_factory=list)
+
+
+@dataclass
+class BuildingModel:
+    file_name: str
+    ifc_schema: str
+    project_name: str | None
+    storeys: list[Storey]
+    element_counts: dict[str, int]
+    load_warnings: list[str]
+    ifc: ifcopenshell.file | None = None  # kept so the agent can write property fixes back
+
+
+def _storey_of(element) -> ifcopenshell.entity_instance | None:
+    """Walk up containment / aggregation until an IfcBuildingStorey is found."""
+    current = element
+    for _ in range(8):
+        parent = uel.get_container(current) or uel.get_aggregate(current)
+        if parent is None:
+            return None
+        if parent.is_a("IfcBuildingStorey"):
+            return parent
+        current = parent
+    return None
+
+
+def _footprint(verts: np.ndarray, faces: np.ndarray) -> BaseGeometry | None:
+    """Union of the mesh triangles projected onto XY."""
+    if len(faces) == 0:
+        return None
+    tri = verts[faces][:, :, :2]  # (n, 3, 2)
+    area2 = np.abs((tri[:, 1, 0] - tri[:, 0, 0]) * (tri[:, 2, 1] - tri[:, 0, 1])
+                   - (tri[:, 2, 0] - tri[:, 0, 0]) * (tri[:, 1, 1] - tri[:, 0, 1]))
+    tri = tri[area2 > 1e-8]  # vertical faces project to slivers
+    if len(tri) == 0:
+        return None
+    polys = shapely.polygons(np.concatenate([tri, tri[:, :1]], axis=1))
+    geom = shapely.union_all(polys).buffer(0.001).buffer(-0.001)  # close hairline gaps between triangles
+    return None if geom.is_empty else geom
+
+
+def _largest_polygon(geom: BaseGeometry | None) -> Polygon | None:
+    if geom is None:
+        return None
+    if geom.geom_type == "Polygon":
+        return geom
+    parts = [g for g in getattr(geom, "geoms", []) if g.geom_type == "Polygon"]
+    return max(parts, key=lambda g: g.area) if parts else None
+
+
+def _door_span(footprint: BaseGeometry | None):
+    """Centre, opening line and depth of a door from its plan footprint."""
+    if footprint is None:
+        return None, None, None, None
+    rect = footprint.minimum_rotated_rectangle
+    if rect.geom_type != "Polygon":
+        return None, None, None, None
+    pts = np.array(rect.exterior.coords[:4])
+    edges = [(pts[i], pts[(i + 1) % 4]) for i in range(4)]
+    lengths = [np.linalg.norm(b - a) for a, b in edges]
+    i_long = int(np.argmax(lengths))
+    a, b = edges[i_long]
+    across = edges[(i_long + 1) % 4]
+    depth = float(np.linalg.norm(across[1] - across[0]))
+    mid_shift = (across[1] - across[0]) / 2  # move the long edge to the rectangle's centre line
+    p1, p2 = a + mid_shift, b + mid_shift
+    centre = (p1 + p2) / 2
+    return (float(centre[0]), float(centre[1])), [tuple(map(float, p1)), tuple(map(float, p2))], depth, float(lengths[i_long])
+
+
+def _door_width_mm(door, scale_to_m: float) -> tuple[float | None, str | None]:
+    if getattr(door, "OverallWidth", None):
+        return float(door.OverallWidth) * scale_to_m * 1000, "OverallWidth"
+    qto = uel.get_pset(door, "Qto_DoorBaseQuantities")
+    if qto and qto.get("Width"):
+        return float(qto["Width"]) * scale_to_m * 1000, "Qto_DoorBaseQuantities.Width"
+    return None, None
+
+
+def _exit_reason(door) -> str | None:
+    common = uel.get_pset(door, "Pset_DoorCommon") or {}
+    if common.get("FireExit") is True:
+        return "Pset_DoorCommon.FireExit"
+    if common.get("IsExternal") is True:
+        return "Pset_DoorCommon.IsExternal"
+    return None
+
+
+def _mesh_footprints(model: ifcopenshell.file, elements: list) -> dict[int, BaseGeometry | None]:
+    """Plan footprints for many elements at once, keyed by entity id."""
+    out: dict[int, BaseGeometry | None] = {}
+    if not elements:
+        return out
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    settings.set("disable-opening-subtractions", True)  # walls stay whole; door openings are added back explicitly
+    it = ifcopenshell.geom.iterator(settings, model, max(1, multiprocessing.cpu_count() - 1), include=elements)
+    if it.initialize():
+        while True:
+            shape = it.get()
+            g = shape.geometry
+            verts = np.asarray(g.verts, dtype=float).reshape(-1, 3)
+            faces = np.asarray(g.faces, dtype=int).reshape(-1, 3)
+            out[shape.id] = _footprint(verts, faces)
+            if not it.next():
+                break
+    return out
+
+
+def load_model(path: str | Path) -> BuildingModel:
+    path = Path(path)
+    model = ifcopenshell.open(str(path))
+    scale = uunit.calculate_unit_scale(model)  # model length unit -> metres
+    warnings: list[str] = []
+
+    counts = Counter()
+    for t in COUNTED_TYPES:
+        try:
+            counts[t] = len(model.by_type(t))
+        except RuntimeError:  # type not in this schema
+            counts[t] = 0
+
+    storeys = {s.GlobalId: Storey(s.GlobalId, s.Name,
+                                  float(s.Elevation) * scale if s.Elevation is not None else None)
+               for s in model.by_type("IfcBuildingStorey")}
+    if not storeys:
+        warnings.append("The model has no IfcBuildingStorey; all elements are placed on one unnamed storey.")
+        storeys["__none__"] = Storey("__none__", None, None)
+
+    spaces, doors = model.by_type("IfcSpace"), model.by_type("IfcDoor")
+    walls = [w for t in WALL_TYPES for w in model.by_type(t)]
+    footprints = _mesh_footprints(model, spaces + doors + walls)
+
+    def storey_for(el) -> Storey:
+        s = _storey_of(el)
+        return storeys.get(s.GlobalId) if s is not None and s.GlobalId in storeys else next(iter(storeys.values()))
+
+    for sp in spaces:
+        st = storey_for(sp)
+        st.spaces.append(Space(sp.GlobalId, sp.Name, getattr(sp, "LongName", None), st.global_id,
+                               _largest_polygon(footprints.get(sp.id()))))
+    for w in walls:
+        st = storey_for(w)
+        st.walls.append(Wall(w.GlobalId, w.Name, st.global_id, footprints.get(w.id())))
+    for d in doors:
+        st = storey_for(d)
+        centre, line, depth, geom_w = _door_span(footprints.get(d.id()))
+        if centre is None and d.ObjectPlacement is not None:  # no body: fall back to the placement point
+            m = ifcopenshell.util.placement.get_local_placement(d.ObjectPlacement)
+            centre = (float(m[0][3]) * scale, float(m[1][3]) * scale)
+        width, source = _door_width_mm(d, scale)
+        reason = _exit_reason(d)
+        st.doors.append(Door(d.GlobalId, d.Name, st.global_id, centre, line, depth, width, source,
+                             geom_w * 1000 if geom_w else None, reason is not None, reason))
+
+    project = (model.by_type("IfcProject") or [None])[0]
+    return BuildingModel(path.name, model.schema, getattr(project, "Name", None),
+                         [s for s in storeys.values() if s.spaces or s.doors or s.walls],
+                         dict(counts), warnings, model)

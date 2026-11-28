@@ -1,0 +1,49 @@
+# Rule thresholds, each with the source it comes from.
+# Thresholds are data, not code: to check against another code, copy this file and edit it.
+# `verified` stays false until a human has compared every value below with the cited page.
+
+id: hk-fs-code-2011-part-b-subset
+name: "HK Code of Practice for Fire Safety in Buildings 2011, Part B (subset) - PLACEHOLDER VALUES"
+verified: false
+
+rules:
+  door_width:
+    title: Exit door clear width
+    description: >-
+      Every door that counts as an exit must be at least the minimum clear width.
+      Doors count as exits when Pset_DoorCommon.FireExit or IsExternal is true.
+    parameters:
+      min_clear_width_mm: 850        # PLACEHOLDER - to be replaced from the cited clause
+      warning_margin_mm: 50          # widths within this margin above the minimum are flagged as warnings
+      plausible_range_mm: [500, 3000]  # outside this range the value is treated as a data error (often wrong units)
+    citation:
+      document: "Code of Practice for Fire Safety in Buildings 2011 (Buildings Department, HKSAR)"
+      clause: "PENDING"
+      page: null
+      url: null
+      quote: null
+    assumptions:
+      - "The door's OverallWidth (or Qto_DoorBaseQuantities.Width) is taken as its clear width; frames and leaf thickness are not deducted, which is why near-minimum widths are reported as warnings."
+      - "Only the door-width rule is applied here; the number and total width of exits needed for the occupancy are not checked."
+
+  travel_distance:
+    title: Room-to-exit travel distance
+    description: >-
+      From any point in a space, the walking distance to the nearest exit door on the same storey
+      must not exceed the limit.
+    parameters:
+      max_travel_m: 20.0             # PLACEHOLDER - to be replaced from the cited table
+      grid_cell_m: 0.25
+      max_grid_cells: 250000         # the cell size grows for very large storeys to stay within this
+      nominal_door_width_mm: 800     # opening used for routing when a door has no geometry
+    citation:
+      document: "Code of Practice for Fire Safety in Buildings 2011 (Buildings Department, HKSAR)"
+      clause: "PENDING"
+      page: null
+      url: null
+      quote: null
+    assumptions:
+      - "Walking distance is computed on a plan grid (default 0.25 m) with 16 move directions and no corner cutting; error is about 2-3% of the distance."
+      - "Spaces (IfcSpace) define where people can walk; walls block; doors reopen the wall across their width."
+      - "Each storey is checked on its own: exit doors on that storey (including doors into protected stairs marked FireExit) are the targets."
+      - "Furniture and fixed obstructions are not modelled, so real routes can be longer."
