@@ -62,7 +62,9 @@ def check(model: BuildingModel, p: dict[str, Any]) -> list[dict[str, Any]]:
                                if d.is_exit else "so routes through it use the width of its geometry.")
                 out.append(finding(RULE_ID, "data_issue", **common, measured=(None, "mm"),
                                    message=f"{kind} {_label(d)} has no OverallWidth, {consequence}{hint}",
-                                   fix_hint="Add OverallWidth to the door in the authoring tool, or let the agent propose it from the geometry for you to confirm."))
+                                   fix_hint=("Add OverallWidth to the door in the authoring tool. If the door body is available, "
+                                             "an AI agent connected through the MCP server can propose a width from its geometry "
+                                             "for you to confirm (see README).")))
                 continue
             if not d.is_exit:
                 continue  # the width minimum applies to exits only

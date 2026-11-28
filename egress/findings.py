@@ -10,7 +10,8 @@ SEVERITY_ORDER = {"fail": 0, "data_issue": 1, "warning": 2, "pass": 3}
 def finding(rule_id: str, severity: str, *, ifc_type: str, global_id: str, name: str | None,
             storey_id: str | None, message: str, measured: tuple[float | None, str] | None = None,
             required: tuple[float, str, str] | None = None, fix_hint: str | None = None,
-            geometry: dict[str, Any] | None = None) -> dict[str, Any]:
+            geometry: dict[str, Any] | None = None,
+            related_elements: list[dict[str, str | None]] | None = None) -> dict[str, Any]:
     return {
         "id": "",  # numbered once all rules have run
         "rule_id": rule_id,
@@ -21,6 +22,7 @@ def finding(rule_id: str, severity: str, *, ifc_type: str, global_id: str, name:
         "message": message,
         "fix_hint": fix_hint,
         "geometry": geometry,
+        **({"related_elements": related_elements} if related_elements else {}),
     }
 
 
