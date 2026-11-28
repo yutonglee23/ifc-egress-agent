@@ -122,3 +122,7 @@ The test asks for code **and prompts**. Every prompt given to an AI tool is in [
 ## Credits
 
 Open models: KIT IAI FZK-Haus (unrestricted use); buildingSMART Duplex Apartment (BSI 2020, CC BY 4.0); TU Wien escape-route test model ([doi:10.48436/a185k-86v39](https://doi.org/10.48436/a185k-86v39), CC BY 4.0). They are fetched by script and not redistributed here.
+
+## Licence
+
+The code is released under the [MIT Licence](LICENSE). The open IFC models keep their own licences and are fetched from the sources listed in [Credits](#credits). The repository does not redistribute those IFC files. Figures in `docs/qa/img` derived from those models carry the attributions given with the figures where they are published.
