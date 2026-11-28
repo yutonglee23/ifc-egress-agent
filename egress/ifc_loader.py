@@ -262,9 +262,9 @@ def _unfilled_openings(wall):
             yield opening
 
 
-def load_model(path: str | Path) -> BuildingModel:
+def load_model(path: str | Path, *, ifc: ifcopenshell.file | None = None) -> BuildingModel:
     path = Path(path)
-    model = ifcopenshell.open(str(path))
+    model = ifcopenshell.open(str(path)) if ifc is None else ifc
     scale = uunit.calculate_unit_scale(model)  # model length unit -> metres
     warnings: list[str] = []
 

@@ -12,6 +12,7 @@ confirm=true after the user has agreed. Edits always go to a new file.
 from __future__ import annotations
 
 import itertools
+from hashlib import file_digest
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +38,7 @@ server = MCPServer(
     ),
 )
 
-_results: dict[str, dict[str, Any]] = {}  # resolved model path -> latest results
+_results: dict[str, tuple[str, dict[str, Any]]] = {}  # resolved path -> content hash and results
 _proposals: dict[str, dict[str, Any]] = {}
 _ids = itertools.count(1)
 
@@ -56,29 +57,44 @@ def _key(path: str) -> str:
     return str(p)
 
 
-_files: dict[str, tuple[float, ifcopenshell.file]] = {}
+_files: dict[str, tuple[str, ifcopenshell.file]] = {}
 
 
-def _version(key: str) -> float:
-    return Path(key).stat().st_mtime
+def _version(key: str) -> str:
+    with Path(key).open("rb") as model_file:
+        return file_digest(model_file, "sha256").hexdigest()
 
 
-def _ifc(key: str) -> ifcopenshell.file:
+def _open_version(key: str, version: str) -> ifcopenshell.file:
+    model = ifcopenshell.open(key)
+    if _version(key) != version:
+        raise ValueError("The model file changed while being opened; retry with the current file.")
+    return model
+
+
+def _ifc(key: str) -> tuple[str, ifcopenshell.file]:
     """Open the current version and keep a reference: an entity whose file object is
     garbage-collected points at freed memory, and touching it crashes the process.
     Re-opens when the file on disk changes (e.g. re-exported from the authoring tool)."""
+    version = _version(key)
     cached = _files.get(key)
-    if cached is None or cached[0] != _version(key):
-        _files[key] = (_version(key), ifcopenshell.open(key))
-    return _files[key][1]
+    if cached is None or cached[0] != version:
+        cached = _files[key] = (version, _open_version(key, version))
+    return cached
 
 
+def _run(key: str, snapshot: tuple[str, ifcopenshell.file]) -> dict[str, Any]:
+    version, model = snapshot
+    results = build_results(load_model(key, ifc=model), load_ruleset())
+    _results[key] = (version, results)
+    return results
 
 
-def _run(path: str) -> dict[str, Any]:
-    key = _key(path)
-    _results[key] = build_results(load_model(key), load_ruleset())
-    return _results[key]
+def _latest_results(key: str, snapshot: tuple[str, ifcopenshell.file]) -> dict[str, Any]:
+    cached = _results.get(key)
+    if cached is None or cached[0] != snapshot[0]:
+        return _run(key, snapshot)
+    return cached[1]
 
 
 def _summary(res: dict[str, Any]) -> dict[str, Any]:
@@ -101,7 +117,8 @@ def check_model(path: str) -> dict[str, Any]:
     Use the finding ids with get_finding for details. If thresholds_verified is false,
     say so when reporting results: the limits are placeholders until a person checks them.
     """
-    return _summary(_run(path))
+    key = _key(path)
+    return _summary(_run(key, _ifc(key)))
 
 
 @server.tool()
@@ -109,12 +126,13 @@ def get_finding(path: str, finding_id: str) -> dict[str, Any]:
     """Full detail of one finding: measured vs required, the rule's citation and assumptions,
     and the element's current properties (so you can explain it and suggest a fix)."""
     key = _key(path)
-    res = _results.get(key) or _run(key)
+    snapshot = _ifc(key)
+    res = _latest_results(key, snapshot)
     f = next((f for f in res["findings"] if f["id"] == finding_id), None)
     if f is None:
         raise ValueError(f"No finding {finding_id}; run check_model again to refresh ids.")
     rule = next(r for r in res["ruleset"]["rules"] if r["id"] == f["rule_id"])
-    el = _ifc(key).by_guid(f["element"]["global_id"])
+    el = snapshot[1].by_guid(f["element"]["global_id"])
     props = {"Name": el.Name}
     if el.is_a("IfcDoor"):
         props.update(OverallWidth=el.OverallWidth, OverallHeight=el.OverallHeight,
@@ -155,7 +173,8 @@ def propose_fix(path: str, global_id: str, property: str, value: str, reason: st
     walls are out of scope: describe those to the user instead.
     """
     key = _key(path)
-    el = _ifc(key).by_guid(global_id)
+    version, model = _ifc(key)
+    el = model.by_guid(global_id)
     kind = EDITABLE.get((el.is_a(), property))
     if kind is None:
         allowed = ", ".join(f"{t}.{p}" for t, p in EDITABLE)
@@ -164,14 +183,14 @@ def propose_fix(path: str, global_id: str, property: str, value: str, reason: st
         new = float(value)
         if not 500 <= new <= 3000:
             raise ValueError("A door width must be between 500 and 3000 mm.")
-        scale_mm = uunit.calculate_unit_scale(_ifc(key)) * 1000
+        scale_mm = uunit.calculate_unit_scale(model) * 1000
         current = round(el.OverallWidth * scale_mm, 1) if el.OverallWidth else None  # shown in mm, like `new`
     else:
         new = str(value).strip().lower() in ("true", "1", "yes")
         pset_name, prop = property.split(".")
         current = (uel.get_pset(el, pset_name) or {}).get(prop)
     pid = f"P{next(_ids):03d}"
-    _proposals[pid] = {"id": pid, "path": key, "version": _version(key), "global_id": global_id, "element": el.Name,
+    _proposals[pid] = {"id": pid, "path": key, "version": version, "global_id": global_id, "element": el.Name,
                        "property": property, "unit": "mm" if kind == "length_mm" else None,
                        "current": current, "new": new, "reason": reason}
     return {k: v for k, v in _proposals[pid].items() if k != "version"}
@@ -191,12 +210,14 @@ def apply_fixes(path: str, proposal_ids: list[str], confirm: bool = False, outpu
     if not confirm:
         return {"written": False, "message": "Not written. Show these changes to the user and ask for confirmation.",
                 "proposals": [{k: v for k, v in p.items() if k != "version"} for p in chosen]}
-    if any(p["version"] != _version(key) for p in chosen):
+    version = _version(key)
+    if any(p["version"] != version for p in chosen):
         raise ValueError("The model file changed after these proposals were made; run check_model and propose again.")
     out = Path(output_path).expanduser().resolve() if output_path else Path(key).with_suffix(".fixed.ifc")
     if str(out) == key:
         raise ValueError("Refusing to overwrite the original model; choose a different output_path.")
-    model = ifcopenshell.open(key)
+    model = _open_version(key, version)  # edit a fresh instance, leaving the cached model intact
+    before = _latest_results(key, (version, model))
     to_model_units = 1 / (uunit.calculate_unit_scale(model) * 1000)  # mm -> model length unit
     for p in chosen:
         el = model.by_guid(p["global_id"])
@@ -205,12 +226,12 @@ def apply_fixes(path: str, proposal_ids: list[str], confirm: bool = False, outpu
         else:
             pset_name, prop = p["property"].split(".")
             ifcopenshell.api.pset.edit_pset(model, pset=own_pset(model, el, pset_name), properties={prop: p["new"]})
-    out = write_new_model(model, out, next_free=True)
-
-    before = _results.get(key) or _run(key)
-    after = _run(str(out))
+    if _version(key) != version:
+        raise ValueError("The model file changed while applying these proposals; run check_model and propose again.")
+    out = str(write_new_model(model, out, next_free=True))
+    after = _run(out, _ifc(out))
     applied = [{k: v for k, v in p.items() if k != "version"} for p in chosen]
-    return {"written": True, "output_path": str(out), "applied": applied,
+    return {"written": True, "output_path": out, "applied": applied,
             "before": before["summary"]["by_severity"], "after": after["summary"]["by_severity"],
             "remaining_issues": _summary(after)["issues"]}
 
