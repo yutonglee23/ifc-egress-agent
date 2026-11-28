@@ -18,6 +18,7 @@
         "project_name": { "type": ["string", "null"] },
         "checked_at": { "type": "string", "format": "date-time" },
         "tool_version": { "type": "string" },
+        "warnings": { "type": "array", "items": { "type": "string" }, "description": "Warnings emitted while loading the IFC model" },
         "element_counts": {
           "type": "object",
           "description": "Number of elements of each IFC type found, e.g. {\"IfcDoor\": 12, \"IfcSpace\": 8}",
@@ -102,6 +103,7 @@
         "name": { "type": ["string", "null"] },
         "long_name": { "type": ["string", "null"] },
         "polygon": { "$ref": "#/$defs/polygon" },
+        "parts": { "type": "array", "items": { "$ref": "#/$defs/polygon" }, "minItems": 2, "description": "All polygon parts of a multi-part space, including the largest part reported as polygon" },
         "area_m2": { "type": ["number", "null"] },
         "max_travel_m": { "type": ["number", "null"], "description": "Longest walking distance from any point in the space to the nearest exit; null if not reachable or not computed" },
         "status": { "$ref": "#/$defs/severity" },
@@ -159,6 +161,7 @@
         "bounds": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "[min_x, min_y, max_x, max_y]" },
         "spaces": { "type": "array", "items": { "$ref": "#/$defs/space" } },
         "doors": { "type": "array", "items": { "$ref": "#/$defs/door" } },
+        "exits_connected": { "type": "integer", "minimum": 0, "description": "Number of marked exit doors connected to the walkable area" },
         "walls": { "type": "array", "items": { "$ref": "#/$defs/wall" } },
         "distance_field": { "anyOf": [{ "$ref": "#/$defs/distanceField" }, { "type": "null" }] }
       }

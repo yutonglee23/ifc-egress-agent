@@ -15,8 +15,8 @@ from typing import Any
 import numpy as np
 
 from egress import __version__
-from egress.findings import SEVERITY_ORDER, worst
-from egress.ifc_loader import BuildingModel, largest_polygon, load_model
+from egress.findings import SEVERITY_ORDER, finding, worst
+from egress.ifc_loader import UNASSIGNED_STOREY_ID, BuildingModel, load_model, polygon_parts
 from egress.rules import door_width, travel_distance
 from egress.ruleset import load_ruleset, params
 
@@ -26,14 +26,6 @@ MAX_FIELD_CELLS = 60_000  # keep the JSON small enough for the browser
 
 def _ring(geom) -> list[list[float]]:
     return [[round(x, 3), round(y, 3)] for x, y in geom.exterior.coords[:-1]]
-
-
-def _polys(geom):
-    if geom is None or geom.is_empty:
-        return []
-    if geom.geom_type == "Polygon":
-        return [geom]
-    return [g for g in getattr(geom, "geoms", []) if g.geom_type == "Polygon"]
 
 
 def _field_json(res: travel_distance.StoreyResult) -> dict[str, Any] | None:
@@ -55,6 +47,17 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
     td_params = params(ruleset, "travel_distance")
     storeys_out = []
     for st in model.storeys:
+        if st.global_id == UNASSIGNED_STOREY_ID:
+            for rule, ifc_type, label, elements in (
+                (door_width.RULE_ID, "IfcDoor", "Door", st.doors),
+                (travel_distance.RULE_ID, "IfcSpace", "Space", st.spaces),
+            ):
+                findings.extend(finding(rule, "data_issue", ifc_type=ifc_type, global_id=el.global_id,
+                                        name=el.name, storey_id=None,
+                                        message=f"{label} {el.name or el.global_id} cannot be checked because it is not assigned to a storey.",
+                                        fix_hint="Assign it to the correct building storey in the IFC.")
+                                for el in elements)
+            continue
         res = travel_distance.check_storey(st, td_params)
         findings.extend(res.findings)
         by_element: dict[str, list[str]] = {}
@@ -63,7 +66,8 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
 
         spaces = []
         for s in st.spaces:
-            if s.footprint is None:
+            parts = polygon_parts(s.footprint)
+            if not parts:
                 continue
             skipped, unmeasured = res.skipped.get(s.global_id), res.unmeasured.get(s.global_id)
             status = worst(by_element.get(s.global_id, []))
@@ -71,7 +75,8 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
                 status = "data_issue"  # never let "nothing was measured" read as a pass
             note = f"Not checked: {skipped}" if skipped else f"Not measured: {unmeasured}" if unmeasured else None
             spaces.append({"id": s.global_id, "name": s.name, "long_name": s.long_name,
-                           "polygon": _ring(largest_polygon(s.footprint)),
+                           "polygon": _ring(max(parts, key=lambda part: part.area)),
+                           **({"parts": [_ring(part) for part in parts]} if len(parts) > 1 else {}),
                            "area_m2": round(s.area_m2, 2) if s.area_m2 else None,
                            "max_travel_m": res.max_travel.get(s.global_id),
                            "status": status, "checked": note is None, "note": note})
@@ -85,7 +90,7 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
         for w in st.walls:
             passage = travel_distance.wall_passages(w, st, td_params)
             footprint = w.footprint.difference(passage) if passage is not None else w.footprint
-            for i, poly in enumerate(_polys(footprint)):
+            for i, poly in enumerate(polygon_parts(footprint)):
                 walls.append({"id": w.global_id if i == 0 else f"{w.global_id}#{i}", "name": w.name,
                               "polygon": _ring(poly.simplify(0.005))})
         geoms = [s.footprint for s in st.spaces if s.footprint is not None] + [w.footprint for w in st.walls if w.footprint is not None]
@@ -96,7 +101,7 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
             bounds = [0.0, 0.0, 1.0, 1.0]
         storeys_out.append({"id": st.global_id, "name": st.name, "elevation": st.elevation,
                             "bounds": [round(v, 3) for v in bounds], "spaces": spaces, "doors": doors,
-                            "walls": walls, "distance_field": _field_json(res)})
+                            "walls": walls, "distance_field": _field_json(res), "exits_connected": res.exits_connected})
 
     findings.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["rule_id"], f["element"]["name"] or ""))
     for i, f in enumerate(findings, 1):
@@ -106,7 +111,8 @@ def build_results(model: BuildingModel, ruleset: dict[str, Any]) -> dict[str, An
         "schema_version": "1.0",
         "model": {"file_name": model.file_name, "ifc_schema": model.ifc_schema, "project_name": model.project_name,
                   "checked_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-                  "tool_version": __version__, "element_counts": model.element_counts},
+                  "tool_version": __version__, "element_counts": model.element_counts,
+                  **({"warnings": model.load_warnings} if model.load_warnings else {})},
         "ruleset": ruleset,
         "summary": {"by_severity": {s: sum(f["severity"] == s for f in findings) for s in SEVERITIES},
                     "by_rule": {rid: {s: sum(f["severity"] == s and f["rule_id"] == rid for f in findings) for s in SEVERITIES}

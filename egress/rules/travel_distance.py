@@ -19,6 +19,7 @@ from typing import Any
 
 import numpy as np
 import shapely
+from scipy.ndimage import binary_erosion
 from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
@@ -26,7 +27,7 @@ from egress.distance import DistanceField, geodesic_distance
 from egress.exits import candidates as exit_candidates
 from egress.exits import is_shaft, skip_reason
 from egress.findings import finding
-from egress.ifc_loader import Door, Storey, Wall, largest_polygon
+from egress.ifc_loader import Door, Storey, Wall, largest_polygon, polygon_parts
 
 RULE_ID = "travel_distance"
 
@@ -57,6 +58,7 @@ class StoreyResult:
     field: DistanceField | None
     skipped: dict[str, str]  # space id -> why the rule does not apply to it
     unmeasured: dict[str, str]  # space id -> why it could not be measured
+    exits_connected: int = 0
 
 
 def _make_grid(bounds, cell: float, max_cells: int) -> Grid:
@@ -72,12 +74,18 @@ def _make_grid(bounds, cell: float, max_cells: int) -> Grid:
 
 
 def _opening(d: Door, cell: float):
-    """Area that reopens the wall at a door: its span, extended through the wall into both rooms.
-    Only doors with body geometry get one; a bare placement point could open the wrong wall."""
-    if not d.line:
-        return None
+    """The door's body span, extended through its host wall and into both rooms."""
     reach = (d.depth_m or 0.3) / 2 + 2 * cell
     return LineString(d.line).buffer(reach, cap_style="flat")
+
+
+def _hosts(d: Door, walls: list[Wall]) -> list[str]:
+    body = d.footprint
+    if body is None and d.depth_m:  # hand-built Door data already describes a rectangular body
+        body = LineString(d.line).buffer(d.depth_m / 2, cap_style="flat")
+    return [w.global_id for w in walls if w.global_id in d.host_wall_ids
+            or (body is not None and w.footprint is not None and body.intersects(w.footprint)
+                and body.intersection(w.footprint).area > 0)]
 
 
 def _blocks(z_min: float | None, z_max: float | None, storey: Storey, p: dict[str, Any]) -> bool:
@@ -135,19 +143,30 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
             out.append(finding(RULE_ID, "data_issue", ifc_type="IfcSpace", global_id=s.global_id, name=s.name,
                                storey_id=sid, message=f"Space {s.name or s.global_id} has no usable geometry, so its travel distance cannot be checked.",
                                fix_hint="Give the space a body representation (a closed footprint) in the authoring tool."))
+    hosts_by_door = {}
     for d in storey.doors:
-        if d.position and not d.line:
+        if d.line:
+            hosts_by_door[d.global_id] = _hosts(d, storey.walls)
+        location = {"type": "point", "coords": list(d.position)} if d.position else None
+        if not d.line and (d.position or d.is_exit):
             out.append(finding(RULE_ID, "data_issue", ifc_type="IfcDoor", global_id=d.global_id, name=d.name,
-                               storey_id=sid, geometry={"type": "point", "coords": list(d.position)},
+                               storey_id=sid, geometry=location,
                                message=f"Door {d.name or d.global_id} has no body geometry, so the wall is not opened for it and routes through it are not modelled.",
                                fix_hint="Export the door with its body representation."))
+        elif d.is_exit and not hosts_by_door.get(d.global_id):
+            out.append(finding(RULE_ID, "data_issue", ifc_type="IfcDoor", global_id=d.global_id, name=d.name,
+                               storey_id=sid, geometry=location,
+                               message=f"Exit door {d.name or d.global_id} does not fill an opening in a wall and its body does not overlap one.",
+                               fix_hint="Place the door in a wall or link it to its wall opening in the IFC."))
 
-    exits = [d for d in storey.doors if d.is_exit and d.line]
+    exits = [d for d in storey.doors if d.is_exit and hosts_by_door.get(d.global_id)]
     if not measurable:
         return StoreyResult(out, {}, None, None, skipped, unmeasured)
     if not exits:
-        _no_exits(storey, out)
-        unmeasured.update({s.global_id: "no exit doors are marked on this storey" for s in measurable})
+        reason = ("none of the marked exit doors has a usable opening in a wall"
+                  if any(d.is_exit for d in storey.doors) else "no exit doors are marked")
+        _no_exits(storey, out, reason=reason)
+        unmeasured.update({s.global_id: reason for s in measurable})
         return StoreyResult(out, {s.global_id: None for s in measurable}, None, None, skipped, unmeasured)
 
     walls_all = [w.footprint for w in storey.walls if w.footprint is not None]
@@ -157,40 +176,57 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
     # People walk through spaces, but never through lift shafts. Small wall-less gaps between
     # spaces (loose boundaries, open stairs) are closed by growing and shrinking half the tolerance.
     route_spaces = [s.footprint for s in storey.spaces if s.footprint is not None and not is_shaft(s)]
-    blocked = []
+    blocked = {}
     for w in storey.walls:
         parts = [fp for fp, lo, hi in (w.parts or [(w.footprint, w.z_min, w.z_max)])
                  if fp is not None and _blocks(lo, hi, storey, p)]
         if not parts:
             continue
         passage = wall_passages(w, storey, p)
-        if passage is None:
-            blocked.extend(parts)
-        else:
+        solid = unary_union(parts)
+        if passage is not None:
             route_spaces.append(passage)
-            blocked.append(unary_union(parts).difference(passage))
+            solid = solid.difference(passage)
+        blocked[w.global_id] = solid
     floor = unary_union(route_spaces)
     tol = float(p.get("space_gap_tolerance_m", 0.0))
     if tol > 0:
         floor = floor.buffer(tol / 2, join_style="mitre").buffer(-tol / 2, join_style="mitre")
     walk = grid.mask(floor)
-    walls = unary_union(blocked)
+    walls = unary_union(list(blocked.values()))
     if not walls.is_empty:
         # A wall thinner than one cell would let cells on both sides touch; widen it by half a cell.
         walk &= ~grid.mask(walls.buffer(grid.cell / 2))
     # A doorway can join the floor but cannot, by itself, make a walkable area.
     anchors = walk & grid.mask(unary_union([s.footprint for s in measurable]))
-    openings = [_opening(d, grid.cell) for d in storey.doors if d.line]
-    for opening in openings:
-        walk |= grid.mask(opening)
+    openings = []
+    openings_by_wall = defaultdict(list)
+    for d in storey.doors:
+        if hosts := hosts_by_door.get(d.global_id):
+            opening = _opening(d, grid.cell)
+            openings.append(opening)
+            for wid in hosts:
+                openings_by_wall[wid].append(opening)
+    remaining, remaining_buffered = [], []
+    for wid, solid in blocked.items():
+        cut = unary_union(openings_by_wall[wid])
+        # Keep other walls solid even when this doorway's buffer reaches them.
+        remaining.append(solid.difference(cut))
+        remaining_buffered.append(solid.buffer(grid.cell / 2).difference(cut))
+    walk |= grid.mask(unary_union(openings)) & ~grid.mask(unary_union(remaining_buffered))
+
+    # Strip shafts after adding doorways, including any overlap with neighbouring spaces.
+    shafts = unary_union([s.footprint for s in storey.spaces if s.footprint is not None and is_shaft(s)])
+    walk &= ~grid.mask(shafts)
 
     # Travel distance is measured to the centre of the exit door (FS Code Part A definition).
     exit_cells = {d.global_id: grid.mask(Point(d.position).buffer(grid.cell * 0.75)) & walk for d in exits}
     sources = np.zeros_like(walk)
     for m in exit_cells.values():
         sources |= m
-    barrier = walls.difference(unary_union(openings)) if not walls.is_empty else None
-    field = geodesic_distance(walk, sources, grid.cell, barrier=barrier, origin=grid.origin, anchors=anchors)
+    barrier = unary_union([*remaining, shafts])
+    field = geodesic_distance(walk, sources, grid.cell, barrier=None if barrier.is_empty else barrier,
+                              origin=grid.origin, anchors=anchors)
     reachable = np.isfinite(field.dist)
     connected = {gid: m & reachable for gid, m in exit_cells.items() if (m & reachable).any()}
     for d in exits:
@@ -211,6 +247,7 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
 
     max_travel: dict[str, float | None] = {}
     cell_area = grid.cell ** 2
+    interior = binary_erosion(walk)
     for s in measurable:
         label, full = _label(s)
         common = dict(ifc_type="IfcSpace", global_id=s.global_id, name=full, storey_id=sid)
@@ -222,34 +259,54 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
             out.append(finding(RULE_ID, "data_issue", **common, geometry=outline,
                                message=f"Space {label} is too small or too thin for the {grid.cell:.2f} m grid, so it was not checked."))
             continue
-        reach = m & ~np.isnan(field.dist)
-        lost_m2 = float((m & np.isnan(field.dist)).sum() * cell_area)
-        comps = {int(c) for c in np.unique(field.component[reach])} if reach.any() else set()
-        n_exits = max((len(exits_in[c]) for c in comps), default=0)
-        limit, why = _limit(max(n_exits, 1), p)
+        reach = m & reachable
+        lost = m & ~reachable
+        deadend_limit, _ = _limit(0, p)
         if not reach.any():
             max_travel[s.global_id] = None
-            out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(limit, "m", "<="), geometry=outline,
+            out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(deadend_limit, "m", "<="), geometry=outline,
                                message=f"No walking route from {label} to any exit was found. This is either a real dead end or a door missing from the model.",
                                fix_hint="Check that the space has a door and that the door sits in the wall between the two spaces."))
             continue
 
-        d = np.where(reach, field.dist, np.nan)
-        r, c = np.unravel_index(np.nanargmax(d), d.shape)
-        dmax = float(d[r, c])
+        # Only wall-edge cells get a rasterisation tolerance. An entire polygon part
+        # with walkable cells and no route fails even if every cell touches an edge.
+        lost_m2 = float(lost.sum() * cell_area)
+        sliver_limit = max(0.5, 0.02 * float(m.sum() * cell_area))
+        isolated_part = None
+        if lost_m2:
+            for part in polygon_parts(s.footprint):
+                part_mask = grid.mask(part)
+                if (part_mask & lost).any() and not (part_mask & reach).any():
+                    isolated_part = part
+                    outline = {"type": "polygon", "coords": _ring(part)}
+                    break
+        if isolated_part is not None or lost_m2 > sliver_limit or (lost & interior).any():
+            max_travel[s.global_id] = None
+            reachable_max = float(field.dist[reach].max())
+            out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(deadend_limit, "m", "<="), geometry=outline,
+                               message=(f"About {lost_m2:.1f} m² of {label} has no walking route to any exit "
+                                        f"(the reachable part is at most {reachable_max:.1f} m away). Either part of the space is cut off, or a door is missing from the model."),
+                               fix_hint="Check the walls and doors inside this space."))
+            continue
+
+        rows, cols = np.nonzero(reach)
+        labels = field.component[reach]
+        distances = field.dist[reach]
+        areas = []
+        for component in np.unique(labels):
+            limit, why = _limit(len(exits_in[component]), p)
+            cells = np.flatnonzero(labels == component)
+            farthest = cells[np.argmax(distances[cells])]
+            areas.append((float(distances[farthest]), limit, why, farthest))
+        # A shorter route can be worse when its area has fewer exits and a tighter limit.
+        dmax, limit, why, farthest = max(areas, key=lambda area: (area[0] / area[1], area[0]))
+        r, c = rows[farthest], cols[farthest]
         max_travel[s.global_id] = round(dmax, 1)
         pts = [grid.xy(rr, cc) for rr, cc in field.path_to_source(r, c)]
         # Remove collinear points only. A tolerance can shortcut a turn around a wall.
         geometry = ({"type": "path", "coords": [list(xy) for xy in LineString(pts).simplify(0).coords]}
                     if len(pts) >= 2 else {"type": "point", "coords": grid.xy(r, c)})
-
-        # Part of the space with no route at all is a failure in its own right, whatever the rest measures.
-        if lost_m2 > max(0.5, 0.02 * float(m.sum() * cell_area)):
-            out.append(finding(RULE_ID, "fail", **common, measured=(None, "m"), required=(limit, "m", "<="), geometry=outline,
-                               message=(f"About {lost_m2:.1f} m² of {label} has no walking route to any exit "
-                                        f"(the reachable part is at most {dmax:.1f} m away). Either part of the space is cut off, or a door is missing from the model."),
-                               fix_hint="Check the walls and doors inside this space."))
-            continue
         if dmax > limit:
             sev, verdict = "fail", "over"
             fix = "Add an exit closer to this space, add a second door that shortens the route, or move the space's door toward the exit."
@@ -261,7 +318,7 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
         out.append(finding(RULE_ID, sev, **common, measured=(dmax, "m"), required=(limit, "m", "<="),
                            message=f"From the farthest point of {label}, the nearest exit is {dmax:.1f} m away, {verdict} the {limit:.0f} m limit ({why}).",
                            fix_hint=fix, geometry=geometry))
-    return StoreyResult(out, max_travel, grid, field, skipped, unmeasured)
+    return StoreyResult(out, max_travel, grid, field, skipped, unmeasured, exits_connected=len(connected))
 
 
 def _no_exits(storey: Storey, out: list, reason: str | None = None) -> None:
