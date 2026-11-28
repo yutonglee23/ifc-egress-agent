@@ -38,6 +38,18 @@ def test_results_match_contract(results):
     jsonschema.validate(results, SCHEMA)
 
 
+@pytest.mark.parametrize("geometry", [
+    {"type": "point", "coords": [[0, 0], [1, 1]]},
+    {"type": "path", "coords": []},
+    {"type": "polygon", "coords": [[0, 0], [1, 1]]},
+])
+def test_contract_rejects_invalid_finding_geometry(results, geometry):
+    finding = {**results["findings"][0], "geometry": geometry}
+    with pytest.raises(jsonschema.ValidationError) as exc:
+        jsonschema.validate({**results, "findings": [finding]}, SCHEMA)
+    assert list(exc.value.absolute_path)[:3] == ["findings", 0, "geometry"]
+
+
 def test_door_width_findings(results):
     f = by_name(results, "door_width")
     # 268 m2 of spaces / 9 m2 per person = 30 occupants -> Table B2 band 4-30 -> 750 mm

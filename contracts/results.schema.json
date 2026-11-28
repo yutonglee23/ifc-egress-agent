@@ -216,13 +216,14 @@
           }
         },
         "geometry": {
-          "anyOf": [
+          "oneOf": [
             { "type": "null" },
             { "type": "object", "required": ["type", "coords"], "additionalProperties": false,
-              "properties": {
-                "type": { "enum": ["point", "path", "polygon"] },
-                "coords": { "type": "array" }
-              } }
+              "properties": { "type": { "const": "point" }, "coords": { "$ref": "#/$defs/point" } } },
+            { "type": "object", "required": ["type", "coords"], "additionalProperties": false,
+              "properties": { "type": { "const": "path" }, "coords": { "$ref": "#/$defs/polyline" } } },
+            { "type": "object", "required": ["type", "coords"], "additionalProperties": false,
+              "properties": { "type": { "const": "polygon" }, "coords": { "$ref": "#/$defs/polygon" } } }
           ],
           "description": "What to highlight on the plan: the door (point), the route from the farthest point to the exit (path), or the space (polygon)"
         }
