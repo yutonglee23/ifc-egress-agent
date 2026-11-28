@@ -10,6 +10,7 @@
     drop: get("drop-zone"),
     chooseFile: get("choose-file"),
     ifcFile: get("ifc-file"),
+    uploadName: get("upload-name"),
     sampleForm: get("sample-form"),
     sample: get("sample"),
     sampleDescription: get("sample-description"),
@@ -21,6 +22,7 @@
     progress: get("progress"),
     progressText: get("progress-text"),
     error: get("error"),
+    errorMessage: get("error-message"),
     summary: get("summary"),
     workspace: get("workspace"),
     tabs: get("storey-tabs"),
@@ -65,8 +67,8 @@
   }
 
   function setError(message = "") {
-    ui.error.textContent = message;
     ui.error.hidden = !message;
+    ui.errorMessage.textContent = message;
   }
 
   function setBusy(message = "") {
@@ -90,12 +92,18 @@
     return payload;
   }
 
-  async function check(url, message, body) {
+  async function check(url, message, { body, uploadName } = {}) {
     if (state.busy) return;
     setError();
     setBusy(message);
     try {
       showResults(await requestJson(url, { method: "POST", body }));
+      if (uploadName) {
+        ui.sample.value = "";
+        sampleDescription();
+      }
+      ui.uploadName.textContent = uploadName ?? "";
+      ui.uploadName.hidden = !uploadName;
     } catch (error) {
       setError(error instanceof TypeError ? "Could not reach the checker. Check that the back end is running." : error.message);
     } finally {
@@ -111,7 +119,7 @@
     }
     const form = new FormData();
     form.append("file", file);
-    check("./api/check", `Checking ${file.name}…`, form);
+    check("./api/check", `Checking ${file.name}…`, { body: form, uploadName: file.name });
   }
 
   function checkSample() {
@@ -152,8 +160,9 @@
       await loadDemo();
       return;
     }
-    ui.sample.replaceChildren(...state.samples.map(({ name, id }) => new Option(name, id)));
-    if (!state.samples.length) ui.sample.add(new Option("No samples available", ""));
+    ui.sample.replaceChildren(new Option(state.samples.length ? "Choose a sample" : "No samples available", ""),
+      ...state.samples.map(({ name, id }) => new Option(name, id)));
+    ui.sample.value = state.samples[0]?.id ?? "";
     sampleDescription();
     setBusy();
     checkSample();
@@ -414,6 +423,7 @@
   }
 
   ui.chooseFile.addEventListener("click", () => ui.ifcFile.click());
+  get("dismiss-error").addEventListener("click", () => setError());
   ui.ifcFile.addEventListener("change", () => {
     checkFile(ui.ifcFile.files[0]);
     ui.ifcFile.value = "";

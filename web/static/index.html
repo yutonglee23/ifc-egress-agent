@@ -26,6 +26,7 @@
       <div class="upload-target" id="drop-zone">
         <button type="button" class="button primary" id="choose-file" disabled>Upload IFC</button>
         <span>or drop an .ifc file here</span>
+        <strong id="upload-name" hidden></strong>
         <input type="file" id="ifc-file" accept=".ifc" hidden>
       </div>
       <form class="sample-form" id="sample-form">
@@ -50,7 +51,10 @@
       <progress aria-label="Check in progress"></progress>
       <span id="progress-text"></span>
     </div>
-    <p class="notice error-notice" id="error" role="alert" hidden></p>
+    <div class="notice error-notice" id="error" hidden>
+      <p id="error-message" role="alert"></p>
+      <button type="button" id="dismiss-error" aria-label="Dismiss error">×</button>
+    </div>
     <noscript><p class="notice error-notice">Enable JavaScript to use the checker.</p></noscript>
 
     <section class="panel report-summary" id="summary" aria-label="Check summary" hidden>

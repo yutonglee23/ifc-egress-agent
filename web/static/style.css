@@ -97,6 +97,7 @@ select {
   font-size: 13px;
 }
 .upload-target.drag-over { background: var(--accent-soft); border-color: var(--accent); }
+#upload-name { flex-basis: 100%; text-align: center; overflow-wrap: anywhere; }
 .sample-form { min-width: 0; padding: 1px 5px 1px 0; }
 .sample-form > label, .filters label { display: block; font-size: 12px; font-weight: 650; color: #3b505e; }
 .sample-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 4px; }
@@ -119,6 +120,9 @@ select {
 .progress-notice { border-color: #b8d2df; color: var(--accent-dark); }
 .progress-notice progress { width: 76px; height: 8px; accent-color: var(--accent); }
 .error-notice { background: #feeff0; border-color: #e9bfc3; color: #842630; }
+#error { flex-wrap: nowrap; justify-content: space-between; }
+#dismiss-error { border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 19px; line-height: 1; }
+#dismiss-error:hover { background: #f8dade; }
 
 .report-summary {
   display: grid;
