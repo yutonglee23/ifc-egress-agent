@@ -66,6 +66,17 @@ def test_exit_outside_the_walkable_area_does_not_relax_the_limit():
     assert sev(res.findings, "STRAY") == "data_issue"
 
 
+def test_exit_opening_inside_the_grid_needs_a_walkable_interior():
+    room = box_room("R", "Room", 0, 0, 5, 5)
+    terrace = box_room("T", "Terrace", 7, 0, 11, 5)
+    # A separate terrace is inside the grid extent if it also has an enclosing wall.
+    st = Storey("S1", "L1", 0.0, spaces=[room, terrace], doors=[door("E", (7, 3), "y", exit_=True)],
+                walls=[wall(0, (7, 0), (7, 5)), wall(1, (11, 0), (11, 5))])
+    res = travel_distance.check_storey(st, TD)
+    assert sev(res.findings, "E") == "data_issue"
+    assert res.field is None and "no marked exit connects" in res.unmeasured["R"]
+
+
 def test_routes_do_not_pass_through_lift_shafts():
     a, lift, b = box_room("A", "Room A", 0.1, 0.1, 4.9, 4.9), box_room("L", "Lift", 5.1, 0.1, 6.9, 4.9), box_room("B", "Room B", 7.1, 0.1, 11.9, 4.9)
     walls = [wall(0, (0, 0), (12, 0)), wall(1, (0, 5), (12, 5)), wall(2, (0, 0), (0, 5)), wall(3, (12, 0), (12, 5)),

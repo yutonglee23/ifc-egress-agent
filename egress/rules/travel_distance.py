@@ -150,29 +150,32 @@ def check_storey(storey: Storey, p: dict[str, Any]) -> StoreyResult:
     if not walls.is_empty:
         # A wall thinner than one cell would let cells on both sides touch; widen it by half a cell.
         walk &= ~grid.mask(walls.buffer(grid.cell / 2))
+    # A doorway can join the floor but cannot, by itself, make a walkable area.
+    anchors = walk & grid.mask(unary_union([s.footprint for s in measurable]))
     openings = [_opening(d, grid.cell) for d in storey.doors if d.line]
     for opening in openings:
         walk |= grid.mask(opening)
 
     # Travel distance is measured to the centre of the exit door (FS Code Part A definition).
     exit_cells = {d.global_id: grid.mask(Point(d.position).buffer(grid.cell * 0.75)) & walk for d in exits}
+    sources = np.zeros_like(walk)
+    for m in exit_cells.values():
+        sources |= m
+    barrier = walls.difference(unary_union(openings)) if not walls.is_empty else None
+    field = geodesic_distance(walk, sources, grid.cell, barrier=barrier, origin=grid.origin, anchors=anchors)
+    reachable = np.isfinite(field.dist)
+    connected = {gid: m & reachable for gid, m in exit_cells.items() if (m & reachable).any()}
     for d in exits:
-        if not exit_cells[d.global_id].any():
+        if d.global_id not in connected:
             out.append(finding(RULE_ID, "data_issue", ifc_type="IfcDoor", global_id=d.global_id, name=d.name, storey_id=sid,
                                geometry={"type": "point", "coords": list(d.position)},
                                message=f"Exit door {d.name or d.global_id} does not connect to any walkable space, so it is not counted as an exit.",
                                fix_hint="Check that the door sits in a wall next to a modelled space."))
-    connected = {gid: m for gid, m in exit_cells.items() if m.any()}
     if not connected:
         _no_exits(storey, out, reason="none of the marked exit doors connects to a walkable space")
         unmeasured.update({s.global_id: "no marked exit connects to a walkable space" for s in measurable})
         return StoreyResult(out, {s.global_id: None for s in measurable}, grid, None, skipped, unmeasured)
 
-    sources = np.zeros_like(walk)
-    for m in connected.values():
-        sources |= m
-    barrier = walls.difference(unary_union(openings)) if not walls.is_empty else None
-    field = geodesic_distance(walk, sources, grid.cell, barrier=barrier, origin=grid.origin)
     exits_in = defaultdict(set)  # connected area -> exits that serve it
     for gid, m in connected.items():
         for comp in np.unique(field.component[m]):

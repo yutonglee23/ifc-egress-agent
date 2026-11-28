@@ -62,8 +62,9 @@ def geodesic_distance(
     *,
     barrier: BaseGeometry | None = None,
     origin: tuple[float, float] = (0.0, 0.0),
+    anchors: np.ndarray | None = None,
 ) -> DistanceField:
-    """Shortest walking distance from each walkable cell to any source cell."""
+    """Shortest distance to a source, optionally requiring its component to contain an anchor."""
     walkable = walkable.astype(bool)
     sources = sources.astype(bool) & walkable
     if barrier is not None:
@@ -102,6 +103,9 @@ def geodesic_distance(
     if n:
         _, labels = connected_components(graph, directed=False)
         component[cells[:, 0], cells[:, 1]] = labels
+    if anchors is not None:
+        anchored_labels = np.unique(component[anchors & walkable])
+        sources[sources] = np.isin(component[sources], anchored_labels)
     source_nodes = index[sources]
     if len(source_nodes) == 0:
         dist = np.full(walkable.shape, np.nan)

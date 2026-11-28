@@ -65,6 +65,7 @@ rules:
       quote: "for all other Use Classifications not provided with balcony approach: 36m to the nearest protected exit"
     assumptions:
       - "Doors marked FireExit or IsExternal are treated as protected exits or discharge points; distances are measured to the door's centre, as in the Part A definition."
+      - "For travel distance, a marked door counts only if its doorway connects to a walkable cell in a space eligible for measurement."
       - "The shortest walking path hugs corners, while the code measures along the centreline of the exit route, so reported distances can be slightly short; results above 90% of the limit are warnings."
       - "On storeys with two or more exits, the 18 m deadend limit before a point of choice (B11.2) is not checked separately."
       - "Walking distance is computed on a plan grid (default 0.25 m) with 16 move directions and no corner cutting; error about 2-3%."
