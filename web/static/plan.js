@@ -9,6 +9,7 @@ const PlanView = (() => {
   const svgNS = "http://www.w3.org/2000/svg";
   const pointsText = (points) => points.map((point) => point.join(",")).join(" ");
   const spaceName = (space) => space.long_name || space.name || space.id;
+  const markerRadius = 12;
   const ramp = Array.from({ length: 256 }, (_, step) => distanceColor(step, 255));
 
   function svg(tag, attributes = {}, parent = null) {
@@ -248,19 +249,20 @@ const PlanView = (() => {
       this.updateSelection();
       if (focus) {
         const points = this.elementPoints();
-        this.revealPoints(points.length ? points : geometryPoints(finding?.geometry));
+        const marker = element?.position || finding?.geometry?.type === "point";
+        this.revealPoints(points.length ? points : geometryPoints(finding?.geometry), marker ? markerRadius + 2 : 0);
       }
     }
 
     selectRelatedDoor(door) {
       this.relatedDoor = door;
       this.updateSelection();
-      this.revealPoints([door.position, ...(door.line ?? [])]);
+      this.revealPoints([door.position, ...(door.line ?? [])], markerRadius + 2);
     }
 
-    revealPoints(points) {
+    revealPoints(points, padding) {
       if (points.length && this.camera) {
-        this.camera = panToBounds(this.camera, boundsOf(points), this.width, this.height);
+        this.camera = panToBounds(this.camera, boundsOf(points), this.width, this.height, padding);
       }
     }
 
@@ -278,7 +280,7 @@ const PlanView = (() => {
     updateSelection() {
       this.selection.replaceChildren();
       this.selectionDots = [];
-      if (this.relatedDoor) this.selectionDot(this.relatedDoor.position, 12, "selected-marker");
+      if (this.relatedDoor) this.selectionDot(this.relatedDoor.position, markerRadius, "selected-marker");
       for (const route of this.routes.children) {
         route.classList.toggle("dimmed", Boolean(this.finding && route.dataset.finding !== this.finding.id));
       }
@@ -300,7 +302,7 @@ const PlanView = (() => {
         this.selectionDot(points.at(-1), 8, `route-end status-${status}`);
       }
       const point = geometry?.type === "point" ? points[0] ?? element?.position : element?.position;
-      if (point) this.selectionDot(point, 12, "selected-marker");
+      if (point) this.selectionDot(point, markerRadius, "selected-marker");
       if (!element && geometry?.type === "path" && points.length && !this.pathToggle.checked) {
         this.selectionDot(points[0], 8, "selected-marker");
       }

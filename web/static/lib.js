@@ -109,13 +109,13 @@
     return { scale, x: sx - mx * scale, y: sy + my * scale };
   }
 
-  function panToBounds(camera, [minX, minY, maxX, maxY], width, height) {
+  function panToBounds(camera, [minX, minY, maxX, maxY], width, height, padding = 0) {
     const [left, top] = modelToScreen(camera, [minX, maxY]);
     const [right, bottom] = modelToScreen(camera, [maxX, minY]);
     // If the target is larger than the viewport, leave it alone while it spans that axis.
     const shift = (a, b) => Math.max(Math.min(a, b), Math.min(0, Math.max(a, b)));
-    const dx = shift(-left, width - right);
-    const dy = shift(-top, height - bottom);
+    const dx = shift(padding - left, width - right - padding);
+    const dy = shift(padding - top, height - bottom - padding);
     return dx || dy ? { scale: camera.scale, x: camera.x + dx, y: camera.y + dy } : camera;
   }
 

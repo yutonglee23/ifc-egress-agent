@@ -127,6 +127,9 @@ test("selecting an element changes only the pan needed to reveal its bounds", ()
   const offscreen = panToBounds(zoomed, [25, 3, 28, 5], 200, 120);
   assert.deepEqual(offscreen, { ...zoomed, x: -80 });
   assert.equal(panToBounds(offscreen, [25, 3, 28, 5], 200, 120), offscreen);
+  assert.equal(panToBounds(fitted, boundsOf([exit.position]), 200, 120, 14), fitted);
+  const doorPan = panToBounds(zoomed, [20, 4, 20, 4], 200, 120, 14);
+  assert.deepEqual(modelToScreen(doorPan, [20, 4]), [186, 50]);
 });
 
 test("mixed travel limits are unique, sorted and included in the distance scale", () => {
