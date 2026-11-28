@@ -26,11 +26,12 @@ app = FastAPI(title="ifc-egress-agent", version="0.1.0")
 
 
 def _samples() -> list[dict]:
-    """Bundled models listed in samples/index.json: [{id, file, name, description}]."""
+    """Models listed in samples/index.json ({id, path, name, description}; path relative to the repo).
+    Open models that have not been fetched yet (tools/fetch_samples.py) are left out."""
     if not SAMPLES_INDEX.exists():
         return []
     items = json.loads(SAMPLES_INDEX.read_text(encoding="utf-8"))
-    return [s for s in items if (ROOT / "samples" / s["file"]).exists()]
+    return [s for s in items if (ROOT / s["path"]).exists()]
 
 
 def _run(path: Path) -> dict:
@@ -55,7 +56,7 @@ def check_sample(sample_id: str) -> dict:
     s = next((s for s in _samples() if s["id"] == sample_id), None)
     if s is None:
         raise HTTPException(404, f"No sample called '{sample_id}'.")
-    return _run(ROOT / "samples" / s["file"])
+    return _run(ROOT / s["path"])
 
 
 @app.post("/api/check")

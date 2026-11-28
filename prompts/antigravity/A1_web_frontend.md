@@ -7,7 +7,7 @@ Open the folder `<repo>` and work **only inside `web/static/`**. Do not modify a
 1. **Exit door width** – each exit door must be at least a minimum clear width.
 2. **Travel distance** – from any point in a room, the walking distance to the nearest exit must not exceed a limit.
 
-The Python back end produces one JSON document per check run. Its exact shape is defined in `contracts/results.schema.json` (read it first). A realistic example is `web/static/sample_results.json` (one storey, 6 rooms, 7 doors, walls, a distance field and 9 findings). Your job is the page a reviewer or architect uses to run a check and understand the result at a glance.
+The Python back end produces one JSON document per check run. Its exact shape is defined in `contracts/results.schema.json` (read it first). `web/static/sample_results.json` is real output for a published five-storey test building (TU Wien escape-route model): 112 findings, walls, doors, a distance field per storey, and some spaces with `"checked": false` (lift shafts, balconies) that must be drawn as **not checked** (e.g. hatched grey with the `note` on hover), never as passing. A smaller one-storey example with every severity is `contracts/examples/sample_results.json`; make sure both render well. Your job is the page a reviewer or architect uses to run a check and understand the result at a glance.
 
 ## Back-end API (served by FastAPI from the same origin; static files are served at `/`)
 - `GET /api/samples` → `[{"id": "office_l1", "name": "Office L1 (synthetic)", "description": "..."}]`
@@ -37,4 +37,4 @@ While you develop, the API does not exist yet. Serve the folder with `python -m 
 - Do not invent data or fields that are not in the schema. Do not edit `sample_results.json`.
 
 ## Done means
-Served from `web/static/` with `python -m http.server`, the page loads the sample in demo mode, shows the heatmap with walls and doors in the right places, the three failing rooms are highlighted, and clicking each finding highlights the right element and shows its details. Include a short `web/static/README.md` describing the file structure and how the page talks to the API. In your final summary, list anything in the contract that was unclear.
+Served from `web/static/` with `python -m http.server`, the page loads the sample in demo mode, shows the heatmap with walls and doors in the right places on every storey tab, the failing rooms on "Floor 0" are highlighted, unchecked spaces look different from passing ones, and clicking each finding highlights the right element (switching storey tab if needed) and shows its details. Include a short `web/static/README.md` describing the file structure and how the page talks to the API. In your final summary, list anything in the contract that was unclear.

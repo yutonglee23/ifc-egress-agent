@@ -1,13 +1,19 @@
 # ifc-egress-agent
 
-Checks two fire-escape rules in an IFC building model and shows the result on an interactive plan; an AI agent can then explain each problem against the cited code clause and, with your confirmation, fix the model data.
+Checks two fire-escape rules in an IFC building model, shows the result on an interactive plan, and lets an AI agent explain each problem against the cited code clause and, once you confirm, fix the model data.
 
-1. **Exit door clear width** – every exit door is at least the minimum width.
-2. **Travel distance** – from any point in a room, the walking route to the nearest exit is within the limit.
+1. **Exit door width.** Each exit door must be at least as wide as Table B2 requires for the number of people it serves.
+2. **Travel distance.** From the most remote point of every room, the walk to the nearest exit must be within the limit: 18 m when a storey has one exit, 36 m when it has two or more.
 
-<!-- DEMO: docs/demo/demo.gif and the video link go here -->
+Thresholds come from Hong Kong's *Code of Practice for Fire Safety in Buildings 2011* (2024 edition), use classification 4a (offices). Each one is cited by clause and page in [`rules.yaml`](rules.yaml).
 
-> Built for the HKU AI+BIM capability test. Thresholds in `rules.yaml` are marked `verified: false` until each value has been checked by a person against the cited page of Hong Kong's *Code of Practice for Fire Safety in Buildings 2011*.
+<!-- DEMO: video link and docs/demo/demo.gif go here -->
+
+![Travel distance on the ground floor of the TU Wien escape-route test model](docs/img/tuwien_floor0.png)
+
+*Ground floor of TU Wien's published escape-route test model, after the agent proposed and the user confirmed which doors are exits. The office unit has a single exit, so the 18 m deadend limit applies; the dashed lines are the routes from each failing room's most remote point. Model: TU Wien Research Data, [doi:10.48436/a185k-86v39](https://doi.org/10.48436/a185k-86v39), CC BY 4.0.*
+
+> `rules.yaml` stays `verified: false` until a person has compared every threshold with the cited page. The page and the agent both say so while it is false.
 
 ## Quick start
 
@@ -16,69 +22,88 @@ Requires [uv](https://docs.astral.sh/uv/). No API key is needed for the checker 
 ```bash
 git clone <this repo> && cd ifc-egress-agent
 uv sync
+uv run python tools/fetch_samples.py          # optional: three open IFC models into data/raw/
 
-# Web page: upload an .ifc or pick a bundled sample
-uv run uvicorn web.app:app --port 8000          # then open http://localhost:8000
+# Web page: upload an .ifc or pick a sample
+uv run uvicorn web.app:app --port 8000        # open http://localhost:8000
 
-# Command line
-uv run python -m egress.report samples/synthetic/office_l1.ifc -o results.json
+# Command line (exit code 1 when anything fails, so it can gate CI)
+uv run python -m egress.report samples/synthetic/dead_end_l1.ifc -o results.json
 
-# Tests
-uv run pytest
+uv run pytest                                  # 23 tests
 ```
 
-**With an AI agent.** Open the repo in Claude Code: `.mcp.json` registers the `ifc-egress` MCP server and `.claude/skills/egress-review` tells the agent how to use it. Then ask, for example, *"Review the egress in samples/synthetic/office_l1.ifc and fix what you safely can."* Any MCP client can use the server: `uv run python -m egress.mcp_server` (stdio).
+**With an AI agent.** Open the repo in Claude Code. `.mcp.json` registers the `ifc-egress` MCP server and `.claude/skills/egress-review` tells the agent how to use it. Then ask, for example: *"Review the egress in data/raw/tuwien_custom/CustomTestModel-EscapeRouteAnalysis-ZDB-v2.ifc."* The checker finds no marked exits; the agent proposes the likely ones with its evidence ("opens into the stair, fire rated EI2 30"), waits for your yes, writes a copy of the model and re-checks it. Any MCP client works: `uv run python -m egress.mcp_server` (stdio).
 
 ## How it works
 
 ```
- .ifc ──► ifc_loader ──► door_width ─┐
-          (IfcOpenShell:   travel_    ├─► results.json ──► web page (plan, heatmap, findings)
-           storeys, spaces, distance ─┘   (contract)   └─► MCP server ──► AI agent ──► proposals
-           doors, walls)                                                     │ user confirms
-                                                                             ▼
-                                                                      <model>.fixed.ifc
+ .ifc ─► ifc_loader ─► door_width ──────┐
+         (storeys, spaces,  travel_distance ─► results.json ─► web page (plan, heatmap, findings)
+          doors, walls)     exits (hints)  │   (contract)   └► MCP server ─► agent ─► proposals
+                                           │                                   │ you confirm
+                                           └───────────────────────────────────┴► <model>.fixed.ifc
 ```
 
-- `egress/ifc_loader.py` reads storeys, spaces, doors and walls into plain dataclasses with plan geometry (tessellated bodies projected onto XY), so the rules never touch IfcOpenShell and can be unit-tested on hand-built data.
-- `egress/rules/door_width.py`: exits are doors with `Pset_DoorCommon.FireExit` or `IsExternal`. Width from `OverallWidth` (or `Qto_DoorBaseQuantities.Width`). Missing or implausible widths are **data issues**, not passes or fails.
-- `egress/rules/travel_distance.py`: per storey, rasterise where people can walk (spaces − walls + door openings), run Dijkstra from the exit doors (`egress/distance.py`), then take each room's farthest point and trace its route back to the exit.
-- `contracts/results.schema.json` is the single contract between the checker, the web page and the agent.
+| Module | What it does |
+|---|---|
+| `egress/ifc_loader.py` | Reads storeys, spaces, doors and walls into plain dataclasses with plan geometry (tessellated bodies projected onto XY) and each wall's height range. The rules never touch IfcOpenShell, so they are unit-tested on hand-built data. |
+| `egress/rules/door_width.py` | Storey occupant capacity = space area ÷ 9 m²/person (Table B1) → Table B2 band → minimum per exit door, never below 750 mm (B13.4). Exits are doors with `Pset_DoorCommon.FireExit` or `IsExternal`. |
+| `egress/rules/travel_distance.py` | Rasterises where people can walk (spaces − walls + door openings), runs Dijkstra from the exit door centres (`egress/distance.py`), and reads off each room's most remote point and its route. |
+| `egress/exits.py` | Unmarked doors that are probably exits, with reasons. These are hints for the agent only; the checker never acts on them. |
+| `egress/mcp_server.py` | `check_model`, `get_finding`, `list_doors`, `propose_fix`, `apply_fixes`, `explain_rules`. |
+| `contracts/results.schema.json` | The one contract shared by the checker, the web page and the agent. |
+
+## What running it on real models taught me
+
+The synthetic models passed early. The three open models (KIT FZK-Haus, the buildingSMART Duplex, and TU Wien's escape-route test model) exposed the real problems, and each one changed the design:
+
+| What happened | Cause | Change |
+|---|---|---|
+| Routes went straight through walls | A 0.2 m wall is thinner than a 0.25 m grid cell, so cells on both sides touched | Walls are widened by half a cell before being subtracted; door openings are added back across the wall. A plot caught it; a test guards it. |
+| **None** of the three models marks its exits | Authoring tools rarely fill `Pset_DoorCommon.FireExit` | Report "no exits marked" as a data issue and list likely exits with evidence (opens to the outside, into a stair, fire rated, external wall, name). The agent proposes them and a person confirms. Guessing would turn a data gap into a false pass or fail. |
+| The Duplex stairs looked unreachable | Walls modelled from 2.61 m upward (the enclosure of the stair above) are assigned to the ground floor | A wall blocks only if its body occupies 0.5–1.5 m above the floor. |
+| Spaces with no wall between them stayed disconnected | Space boundaries leave small gaps | A 0.3 m morphological closing joins gaps that hold no wall. |
+| Lift shafts and balconies "failed" | They are not part of an exit route (the code excludes lifts) | They are skipped and shown as *not checked*, never as passing. |
+| The MCP server crashed on the first proposal | An IfcOpenShell file object was garbage-collected while one of its entities was still in use | Files are kept open per path; a regression test covers the loop. |
 
 ## Design decisions
 
-- **Code decides, the model explains.** Compliance results must be reproducible, so pass/fail is computed by deterministic code. The language model is used where it is good: reading the code document to locate clauses, explaining a finding in plain words, and preparing data fixes for a human to approve.
-- **Rules are data.** Thresholds, citations (document, clause, page) and assumptions live in `rules.yaml`. Another jurisdiction means another YAML file, not new code. The web page shows a banner while thresholds are unverified.
-- **Data quality first.** A missing door width or an unmarked exit would silently turn into a wrong pass/fail. Those are reported as their own category, with the evidence the agent needs to propose a fix (e.g. the width measured from the door's geometry).
-- **Safe edits only.** The agent can change three properties (`OverallWidth`, `Pset_DoorCommon.FireExit`, `IsExternal`), only after a proposal is shown and confirmed, and always into a new file. Design changes (moving a wall, adding an exit) are described, not automated.
-- **Walking distance on a grid, 16 directions.** 8-direction grids overestimate diagonal routes by up to ~8%; adding the knight moves brings that to ~2–3%, with no corner cutting. scikit-image's `MCP_Geometric` was tried first and dropped because it only allows 8 directions.
-- **A bug worth recording.** The first version let routes pass straight through walls: a 0.2 m wall is thinner than a 0.25 m cell, so cells on both sides touched. Walls are now widened by half a cell before being subtracted, and door openings are added back across the wall. A plot of the distance field caught it; a test now guards it.
-- **Runs without a key.** Reviewers can clone and run the page and the tests offline; the agent layer is optional and works with any MCP client.
+- **Code decides, the model explains.** Compliance results must be reproducible, so pass/fail comes from deterministic code. The language model reads the code document to locate clauses, explains findings in plain words and prepares data fixes, and a person approves each fix.
+- **Rules are data.** Thresholds, citations and assumptions live in `rules.yaml`. Another jurisdiction or use class means another YAML file, not new code.
+- **Data quality before compliance.** A missing door width or an unmarked exit is reported as its own category, together with the evidence needed to fix it (e.g. the width measured from the door's geometry). Silently assuming something would produce a confident wrong answer.
+- **Measure like the code.** The distance runs to the exit door's *centre* (Part A definition). The limit depends on how many exits the storey has (B11.2 vs B11.3). The required door width follows occupant capacity (Table B2), not one fixed number.
+- **Say where it is weak.** The shortest path hugs corners, while the code measures along the route centreline, so anything above 90% of the limit is a warning. A door exactly at the minimum is also a warning, because the code measures clear width between the frame members.
+- **Safe edits only.** The agent can change three properties (`OverallWidth`, `Pset_DoorCommon.FireExit`, `IsExternal`), only after showing a proposal and receiving an explicit confirmation, and it always writes to a new file. Design changes such as adding an exit or moving a door are described for the architect, not automated.
+- **16-direction grid.** On an 8-direction grid a diagonal route can come out up to about 8% too long; adding the knight moves cuts that to about 2–3%, with no corner cutting. scikit-image's `MCP_Geometric` allows only 8 directions, so it was replaced with a small Dijkstra on `scipy.sparse.csgraph`.
+- **Runs without a key.** Reviewers can clone and run the page and the tests offline. The agent layer is optional and works with any MCP client.
 
 ## Limitations
 
-- Each storey is checked on its own; stairs are reached through doors marked `FireExit`. Vertical escape, exit capacity versus occupancy, and dead-end corridor rules are not checked.
-- Furniture and fixed obstructions are not modelled, so real routes can be longer than reported.
-- Clear width is taken as the door's overall width; frame and leaf deductions are not applied (near-minimum widths are flagged as warnings instead).
-- Plan geometry comes from projected bodies; spaces modelled without geometry cannot be checked and are reported as data issues.
+- Each storey is checked on its own. Vertical escape, the number of exits and their total width (the rest of Table B2), and the 18 m deadend limit inside multi-exit storeys are not checked.
+- One occupancy factor applies to the whole building (offices, 9 m²/person), and circulation area is included, which errs on the strict side.
+- Furniture and fixed obstructions are not modelled.
+- Spaces without geometry are reported as data issues, not checked.
 
 ## How this was built
 
-The test asks for code **and prompts**. Every prompt given to an AI tool is in [`prompts/`](prompts/), and each commit is prefixed with the tool that wrote it (`[claude]`, `[codex]`, `[antigravity]`, `[human]`).
+The test asks for code **and prompts**. Every prompt given to an AI tool is in [`prompts/`](prompts/), and each commit is prefixed with the tool that wrote it: `[claude]`, `[codex]`, `[antigravity]` or `[human]`.
 
 | Who | What |
 |---|---|
-| **Author (Yutong Li)** | Chose the two rules and the jurisdiction; set the ground rules (code decides, AI explains, edits only after confirmation); checked thresholds against the code PDF; tested the web page as a user and asked for changes; recorded the video. <!-- update with what was actually done --> |
-| **Claude Code** | Plan and contracts; IFC loader, both rules, distance algorithm, report; MCP server and skill; web API; tests; this README; reviewed and integrated the other tools' work. |
-| **Codex CLI** | Research on open IFC samples and on the fire-code clauses; the synthetic IFC generator and its tests (`tools/make_test_ifc.py`). |
-| **Antigravity** | The web front end in `web/static/`, built against the JSON contract and sample. |
-| **Gemini CLI** | A read-only second review of the code and this README. |
-
-<!-- Decision log and review notes: see PROGRESS.md -->
+| **Author (Yutong Li)** | Chose the two rules and the jurisdiction; set the ground rules (code decides, AI explains, edits only after confirmation, no API key needed); decided which open models could be downloaded. <!-- add: checked thresholds against the PDF; tested the web page and asked for changes; recorded the video --> |
+| **Claude Code** | Plan and contracts; IFC loader, both rules, distance algorithm, exit hints, report; MCP server and skill; web API; tests; transcribing and checking thresholds against the PDF; this README. Reviewed and integrated the other tools' work. |
+| **Codex CLI** | Research on open IFC samples and on the FS Code clauses (`sources/`); the synthetic IFC generator and its tests (`tools/make_test_ifc.py`). |
+| **Antigravity** | The web front end in `web/static/`, built against the JSON contract. <!-- pending --> |
+| **Gemini CLI** | A read-only second review of the code and this README. <!-- pending --> |
 
 ## What I would do next
 
-- Model stairs and check vertical escape across storeys.
-- Exit capacity: compare total exit width with occupancy from space areas and use classification.
-- BCF export so findings open directly in Revit/ArchiCAD/Solibri at the right element.
-- A 3D view (web-ifc) linked to the plan.
+- Check the rest of Table B2 (number of exits and total width) and the deadend portion before a point of choice (B11.2 with the 30° rule in B11.7).
+- Occupant capacity per space type, using the use of each space.
+- Vertical escape: connect storeys through the stairs.
+- BCF export, so findings open at the right element in Revit, ArchiCAD or Solibri.
+
+## Credits
+
+Open models: KIT IAI FZK-Haus (unrestricted use); buildingSMART Duplex Apartment (BSI 2020, CC BY 4.0); TU Wien escape-route test model ([doi:10.48436/a185k-86v39](https://doi.org/10.48436/a185k-86v39), CC BY 4.0). They are fetched by script and not redistributed here.

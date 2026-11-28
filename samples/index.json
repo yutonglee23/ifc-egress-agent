@@ -1,14 +1,32 @@
 [
   {
     "id": "office_l1",
-    "file": "synthetic/office_l1.ifc",
+    "path": "samples/synthetic/office_l1.ifc",
     "name": "Office L1 (synthetic)",
-    "description": "One storey, 6 spaces, 2 exits. Known issues: a 750 mm exit door, a door with no width, three rooms over the travel limit."
+    "description": "One storey, two exits. An exit door exactly at the minimum width (warning) and a door with no width (data issue)."
   },
   {
     "id": "dead_end_l1",
-    "file": "synthetic/dead_end_l1.ifc",
+    "path": "samples/synthetic/dead_end_l1.ifc",
     "name": "Dead-end corridor (synthetic)",
-    "description": "A 32 m corridor with a single narrow exit at one end; the far rooms are well over the travel limit."
+    "description": "A 32 m corridor with a single 700 mm exit: the exit is too narrow and the far rooms exceed the 18 m deadend limit."
+  },
+  {
+    "id": "tuwien_exits",
+    "path": "data/raw/tuwien_custom/CustomTestModel-EscapeRouteAnalysis-ZDB-v2.exits.ifc",
+    "name": "TU Wien escape-route test model, exits marked (CC BY 4.0)",
+    "description": "Five storeys. Built by tools/fetch_samples.py then tools/mark_exits.py. The ground-floor office unit has one exit and fails the 18 m limit."
+  },
+  {
+    "id": "tuwien",
+    "path": "data/raw/tuwien_custom/CustomTestModel-EscapeRouteAnalysis-ZDB-v2.ifc",
+    "name": "TU Wien escape-route test model, as published (CC BY 4.0)",
+    "description": "No exits are marked in the original file, so the checker lists likely exits instead of guessing."
+  },
+  {
+    "id": "fzk_haus",
+    "path": "data/raw/fzk_haus/AC20-FZK-Haus.ifc",
+    "name": "KIT FZK-Haus",
+    "description": "A small house exported from ArchiCAD; its front and terrace doors are not marked as exits."
   }
 ]
