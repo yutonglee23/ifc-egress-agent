@@ -136,7 +136,7 @@ The test asks for code **and prompts**. See the [prompt index](prompts/README.md
 | Who | What |
 |---|---|
 | **Author (Yutong Li)** | Chose the two rules and the jurisdiction; set the ground rules (code decides, AI explains, edits only after confirmation, no API key needed); decided which open models could be downloaded. <!-- add: tested the web page and asked for changes --> |
-| **Claude Code** | Led the project, built the core checker, contracts, MCP server and skill, web API and initial tests. Transcribed the thresholds, fixed the first review's findings and wrote the original README. Reviewed and merged the other tools' contributions. Later re-checked every threshold against the PDF pages and made the walkthrough video (screen capture, synthetic voice). |
+| **Claude Code** | Led the project, built the core checker, contracts, MCP server and skill, web API and initial tests. Transcribed the thresholds, fixed the first review's findings and wrote the original README. Reviewed and merged the other tools' contributions. Later re-checked every threshold against the PDF pages. |
 | **Codex CLI** | Researched open IFC samples and FS Code clauses (`sources/`), wrote the synthetic IFC generator, built the web front end (FE1 and FE2) and set up CI. Ran the six-model sweep, made the R2 fixes and did this final pass. Conducted both independent reviews in read-only sessions. |
 | **Antigravity** | Added the project to the author's portfolio site in a separate repository, tested the web page, and prepared a threshold evidence sheet kept outside the repo because it reproduces pages of the code (three of its six page images were rendered by Codex afterwards). [Browser QA review](docs/qa/ui_review.md) |
 
