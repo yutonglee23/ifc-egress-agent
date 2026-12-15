@@ -9,7 +9,9 @@ Thresholds come from Hong Kong's *Code of Practice for Fire Safety in Buildings 
 
 ![Demo: pick a model, select a failing room or exit door, read the route and the cited clause](docs/demo/demo.gif)
 
-<!-- VIDEO: walkthrough video link goes here -->
+[![Walkthrough video: the two rules on a test floor, missing exit data in a published model, a recorded agent review that stops for approval, and a limit of the check](docs/img/walkthrough_poster.jpg)](https://yutonglee.com/files/ifc-egress-agent/walkthrough-v3.mp4)
+
+**[Walkthrough video](https://yutonglee.com/files/ifc-egress-agent/walkthrough-v3.mp4)** (2:40, English subtitles burnt in, synthetic voice). It is also on the [project page](https://yutonglee.com/project.html?id=2026-ifc-egress-agent), next to the interactive demo.
 
 ![Web checker showing the walking-distance heatmap and a selected office route on TU Wien Floor 0](docs/img/ui_overview.png)
 
@@ -136,8 +138,8 @@ The test asks for code **and prompts**. See the [prompt index](prompts/README.md
 | Who | What |
 |---|---|
 | **Author (Yutong Li)** | Chose the two rules and the jurisdiction; set the ground rules (code decides, AI explains, edits only after confirmation, no API key needed); decided which open models could be downloaded. <!-- add: tested the web page and asked for changes --> |
-| **Claude Code** | Led the project, built the core checker, contracts, MCP server and skill, web API and initial tests. Transcribed the thresholds, fixed the first review's findings and wrote the original README. Reviewed and merged the other tools' contributions. Later re-checked every threshold against the PDF pages. |
-| **Codex CLI** | Researched open IFC samples and FS Code clauses (`sources/`), wrote the synthetic IFC generator, built the web front end (FE1 and FE2) and set up CI. Ran the six-model sweep, made the R2 fixes and did this final pass. Conducted both independent reviews in read-only sessions. |
+| **Claude Code** | Led the project, built the core checker, contracts, MCP server and skill, web API and initial tests. Transcribed the thresholds, fixed the first review's findings and wrote the original README. Reviewed and merged the other tools' contributions. Later re-checked every threshold against the PDF pages. Made the walkthrough video from Codex's first cut: re-timed it to a new synthetic voice, replaced the agent section with a recorded Codex CLI run through the MCP server, and changed the colours to black, white and red. |
+| **Codex CLI** | Researched open IFC samples and FS Code clauses (`sources/`), wrote the synthetic IFC generator, built the web front end (FE1 and FE2) and set up CI. Ran the six-model sweep, made the R2 fixes and did this final pass. Conducted both independent reviews in read-only sessions. Made the first cut of the walkthrough video. |
 | **Antigravity** | Added the project to the author's portfolio site in a separate repository, tested the web page, and prepared a threshold evidence sheet kept outside the repo because it reproduces pages of the code (three of its six page images were rendered by Codex afterwards). [Browser QA review](docs/qa/ui_review.md) |
 
 ## What I would do next

@@ -19,13 +19,14 @@ Read this first when resuming. Full plan: `<local path>` (local only).
 | Threshold re-check (2026-12-15) | Claude | done, all six match; `verified: true`, details in `rules.yaml` `verification` (no person re-read the pages) |
 | Final pass (C7) | Codex | merged after review. Both sample JSON files validate, 70 Python and 14 Node tests pass, and the built wheel includes the MIT licence |
 | README screenshot refresh and demo GIF | Claude | done (`docs/img/ui_overview.png`, `docs/demo/demo.gif`) |
-| Video, push, CV, email | author (drafts kept outside the repository) | pending |
+| Walkthrough video (2026-12-15) | Codex first cut, Claude final | published on the portfolio site and linked in the README |
+| CV, email | author (drafts kept outside the repository) | pending |
 
 ## Author to-do
 
 1. ~~Check each value in `rules.yaml` against the cited PDF page.~~ Delegated to Claude on 2026-12-15 and done.
 2. Try the updated web page after FE2 and C7. Check that the reviewer has refreshed the README screenshot before publishing.
-3. Record the video (script: the video script), create the public GitHub repo, send the email (the submission email draft).
+3. ~~Record the video, create the public GitHub repo.~~ Done. Send the email (the submission email draft).
 
 ## Publication
 
