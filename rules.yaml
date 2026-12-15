@@ -1,12 +1,25 @@
 # Rule thresholds, each with the source it comes from.
 # Thresholds are data, not code: to check against another code, copy this file and edit it.
-# Values below were transcribed from the 2024 edition of the FS Code (PDF pages given) by Claude
-# and must be checked by a person against those pages before `verified` is set to true.
+# Values below were transcribed from the 2024 edition of the FS Code (PDF pages given) by Claude.
+# `verified` is set to true only once every value has been checked against those pages; `verification` says who checked and how.
 # PDF: https://www.bd.gov.hk/doc/en/resources/codes-and-references/code-and-design-manuals/fs_code2011.pdf
 
 id: hk-fs-code-2011-2024ed-part-b-subset
 name: "HK Code of Practice for Fire Safety in Buildings 2011 (2024 Edition), Part B - use classification 4a (offices)"
-verified: false
+verified: true
+verification:
+  source: "fs_code2011.pdf from bd.gov.hk (246 pages, 3,372,278 bytes, Last-Modified 24 Dec 2024), still the current edition on 2026-12-15"
+  checks:
+    - "2026-11-28, Antigravity: evidence sheet with a rendered image of each cited page; all six items match."
+    - "2026-12-15, Claude Code: re-rendered PDF pages 27, 34, 43, 46, 47 and 52 and compared every value and both quotes again, without relying on the evidence sheet; all match."
+  checked_by_a_person: false   # the author delegated this check to the two agents above
+  items:
+    - "Table B1, 4a Offices: 9 m2 per person (PDF p.34)"
+    - "Table B2, minimum width of each exit door, all bands from 4-30 to 2751-3000 persons, and note 2 (PDF p.43)"
+    - "B13.4: 750 mm for a room or storey over 3 persons (PDF p.52)"
+    - "B11.2(c)(i): 18 m deadend (PDF p.46)"
+    - "B11.3(a)(iii): 36 m, no balcony approach (PDF p.47)"
+    - "Part A, 'Travel distance': measured to the centre of the fire rated door (PDF p.27)"
 
 rules:
   door_width:

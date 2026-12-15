@@ -33,7 +33,7 @@
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string" },
-        "verified": { "type": "boolean", "description": "true only after a human has checked every threshold against the cited source" },
+        "verified": { "type": "boolean", "description": "true only after every threshold has been checked against the cited source; rules.yaml records who checked it" },
         "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } }
       }
     },

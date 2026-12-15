@@ -15,7 +15,7 @@ Thresholds come from Hong Kong's *Code of Practice for Fire Safety in Buildings 
 
 *Ground floor of TU Wien's escape-route test model in the marked-exits demo. The office area has one connected exit. The selected office route is 33.8 m against an 18 m limit. Model from TU Wien Research Data, CC BY 4.0. [doi:10.48436/a185k-86v39](https://doi.org/10.48436/a185k-86v39)*
 
-> `rules.yaml` stays `verified: false` until a person has compared every threshold with the cited page. The web page flags unverified thresholds, and the Claude Code skill instructs the agent to flag them too.
+> Every threshold in `rules.yaml` has been compared with its cited page twice, by two different AI tools working separately, and all match (`verified: true`; the `verification` block lists who checked what and when). A person has not re-read the pages. If you copy `rules.yaml` for another code, set `verified: false` until it is checked: the web page then flags the thresholds as unverified, and the Claude Code skill tells the agent to flag them too.
 
 ## Quick start
 
@@ -135,8 +135,8 @@ The test asks for code **and prompts**. See the [prompt index](prompts/README.md
 
 | Who | What |
 |---|---|
-| **Author (Yutong Li)** | Chose the two rules and the jurisdiction; set the ground rules (code decides, AI explains, edits only after confirmation, no API key needed); decided which open models could be downloaded. <!-- add: checked thresholds against the PDF; tested the web page and asked for changes; recorded the video --> |
-| **Claude Code** | Led the project, built the core checker, contracts, MCP server and skill, web API and initial tests. Transcribed the thresholds, fixed the first review's findings and wrote the original README. Reviewed and merged the other tools' contributions. |
+| **Author (Yutong Li)** | Chose the two rules and the jurisdiction; set the ground rules (code decides, AI explains, edits only after confirmation, no API key needed); decided which open models could be downloaded. <!-- add: tested the web page and asked for changes --> |
+| **Claude Code** | Led the project, built the core checker, contracts, MCP server and skill, web API and initial tests. Transcribed the thresholds, fixed the first review's findings and wrote the original README. Reviewed and merged the other tools' contributions. Later re-checked every threshold against the PDF pages and made the walkthrough video (screen capture, synthetic voice). |
 | **Codex CLI** | Researched open IFC samples and FS Code clauses (`sources/`), wrote the synthetic IFC generator, built the web front end (FE1 and FE2) and set up CI. Ran the six-model sweep, made the R2 fixes and did this final pass. Conducted both independent reviews in read-only sessions. |
 | **Antigravity** | Added the project to the author's portfolio site in a separate repository, tested the web page, and prepared a threshold evidence sheet kept outside the repo because it reproduces pages of the code (three of its six page images were rendered by Codex afterwards). [Browser QA review](docs/qa/ui_review.md) |
 

@@ -18,7 +18,7 @@
  "ruleset": {
   "id": "hk-fs-code-2011-2024ed-part-b-subset",
   "name": "HK Code of Practice for Fire Safety in Buildings 2011 (2024 Edition), Part B - use classification 4a (offices)",
-  "verified": false,
+  "verified": true,
   "rules": [
    {
     "id": "door_width",
